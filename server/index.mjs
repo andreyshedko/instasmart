@@ -2,7 +2,7 @@ import express from "express";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const webpush = require("web-push");
-const baseCards = require("../src/content.json");
+import baseCards from "../src/content.json" with { type: "json" };
 import { readFile, stat } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -663,7 +663,7 @@ export function createApp({ pool, vapid, githubFetch }) {
       const card = (await mergedCards()).find((item) => item.id === match[1]);
       if (!card) return next();
       const origin = process.env.APP_URL || `${req.protocol}://${req.get("host")}`;
-      const png = renderSharePng(card, Number(match[2]), origin);
+      const png = await renderSharePng(card, Number(match[2]), origin);
       res.type("image/png").send(png);
     } catch (error) {
       next(error);

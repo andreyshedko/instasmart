@@ -1,4 +1,3 @@
-import { Resvg } from "@resvg/resvg-js";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
@@ -33,7 +32,8 @@ function wrap(text, limit) {
   return lines;
 }
 
-export function renderSharePng(card, height = 1920, origin = "http://localhost:5173") {
+export async function renderSharePng(card, height = 1920, origin = "http://localhost:5173") {
+  const { Resvg } = await import("@resvg/resvg-js");
   let y = height === 1920 ? 720 : 410;
   const textBlock = (value, width, size, leading, bold = false) =>
     wrap(value, width)
