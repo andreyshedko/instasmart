@@ -1,0 +1,1003 @@
+import { useMemo, useState, type FormEvent } from "react";
+import {
+  ArrowLeft,
+  CheckCircle2,
+  Download,
+  FileJson,
+  Link2,
+  Pencil,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  Search,
+  Trash2,
+  Upload,
+  XCircle,
+} from "lucide-react";
+import "./admin.css";
+import { baseCards, baseIds, cards } from "./catalog";
+import {
+  CARD_COLORS,
+  CARD_TYPES,
+  CATEGORIES,
+  toRawCard,
+  type CardType,
+  type RawContentCard,
+  type VerificationStatus,
+} from "./content";
+import { sanitizeRawCard, type KnownCard } from "./ingest";
+import {
+  clearFeedCache,
+  deleteCatalogCard,
+  readAdminContent,
+  readFeedCache,
+  resetAdminContent,
+  resetBaseCard,
+  saveAdminContent,
+  upsertAdminCard,
+} from "./localContent";
+import {
+  DEFAULT_FEED_PARAMS,
+  checkAndCacheSource,
+  newFeedSourceId,
+  normalizeFeedSource,
+  readFeedMeta,
+  readFeedSources,
+  saveFeedSources,
+  sourceSummary,
+  type FeedOrder,
+  type FeedSource,
+  type FeedSourceParams,
+} from "./feed";
+
+const typeLabels: Record<CardType, string> = {
+  fact: "Интересный факт",
+  science: "Научное объяснение",
+  thought: "Мысленный эксперимент",
+  book: "Идея из книги",
+  quiz: "Вопрос читателю",
+  history: "История",
+  effect: "Психологический эффект",
+  quote: "Цитата",
+};
+
+const statusLabels: Record<VerificationStatus, string> = {
+  verified: "проверена",
+  draft: "черновик",
+  needs_review: "нужна проверка",
+};
+
+interface CardRow {
+  raw: RawContentCard;
+  origin: "base" | "admin" | "feed";
+  deleted: boolean;
+  published: boolean;
+}
+
+function buildRows(): CardRow[] {
+  const admin = readAdminContent();
+  const adminById = new Map(admin.cards.map((card) => [card.id, card]));
+  const deleted = new Set(admin.deleted);
+  const publishedIds = new Set(cards.map((card) => card.id));
+  const rows: CardRow[] = [];
+  const seen = new Set<string>();
+  for (const base of baseCards) {
+    const override = adminById.get(base.id);
+    const raw = override ?? toRawCard(base);
+    rows.push({
+      raw,
+      origin: override ? "admin" : "base",
+      deleted: !override && deleted.has(base.id),
+      published: publishedIds.has(base.id),
+    });
+    seen.add(base.id);
+  }
+  for (const raw of admin.cards) {
+    if (seen.has(raw.id)) continue;
+    rows.push({
+      raw,
+      origin: "admin",
+      deleted: false,
+      published: publishedIds.has(raw.id),
+    });
+    seen.add(raw.id);
+  }
+  for (const card of cards) {
+    if (seen.has(card.id)) continue;
+    rows.push({
+      raw: toRawCard(card),
+      origin: "feed",
+      deleted: false,
+      published: true,
+    });
+    seen.add(card.id);
+  }
+  return rows;
+}
+
+interface CardForm {
+  id: string;
+  type: CardType;
+  category: string;
+  title: string;
+  subtitle: string;
+  content: string;
+  detail: string;
+  url: string;
+  source: string;
+  author: string;
+  bookTitle: string;
+  color: string;
+  tags: string;
+  legend: string;
+  publishedAt: string;
+  verificationStatus: VerificationStatus;
+  relatedCardIds: string;
+  options: string;
+  correct: string;
+}
+
+function toForm(raw: RawContentCard): CardForm {
+  return {
+    id: raw.id,
+    type: raw.type,
+    category: raw.category,
+    title: raw.title,
+    subtitle: raw.subtitle ?? "",
+    content: raw.content,
+    detail: raw.detail,
+    url: raw.url,
+    source: raw.source,
+    author: raw.author ?? "",
+    bookTitle: raw.bookTitle ?? "",
+    color: raw.color,
+    tags: raw.tags.join(", "),
+    legend: raw.legend ?? "",
+    publishedAt: raw.publishedAt ?? "",
+    verificationStatus: raw.verificationStatus,
+    relatedCardIds: raw.relatedCardIds.join(", "),
+    options: (raw.options ?? []).join("\n"),
+    correct: String(raw.correct ?? 0),
+  };
+}
+
+function emptyForm(category: string): CardForm {
+  return {
+    id: "",
+    type: "fact",
+    category,
+    title: "",
+    subtitle: "",
+    content: "",
+    detail: "",
+    url: "",
+    source: "",
+    author: "",
+    bookTitle: "",
+    color: "peach",
+    tags: "",
+    legend: "",
+    publishedAt: "",
+    verificationStatus: "verified",
+    relatedCardIds: "",
+    options: "Вариант 1\nВариант 2",
+    correct: "0",
+  };
+}
+
+function formToRaw(form: CardForm): Record<string, unknown> {
+  const list = (value: string) =>
+    value
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean);
+  const raw: Record<string, unknown> = {
+    id: form.id.trim(),
+    type: form.type,
+    category: form.category,
+    title: form.title,
+    subtitle: form.subtitle || undefined,
+    content: form.content,
+    detail: form.detail,
+    url: form.url,
+    source: form.source,
+    author: form.author || undefined,
+    bookTitle: form.bookTitle || undefined,
+    color: form.color,
+    tags: list(form.tags),
+    legend: form.legend || undefined,
+    publishedAt: form.publishedAt || undefined,
+    verificationStatus: form.verificationStatus,
+    relatedCardIds: list(form.relatedCardIds),
+  };
+  if (form.type === "quiz") {
+    raw.options = form.options
+      .split("\n")
+      .map((item) => item.trim())
+      .filter(Boolean);
+    raw.correct = Number(form.correct);
+  }
+  return raw;
+}
+
+function emptySource(category: string): FeedSource {
+  return {
+    id: newFeedSourceId(),
+    name: "",
+    url: "",
+    category,
+    enabled: true,
+    params: { ...DEFAULT_FEED_PARAMS },
+  };
+}
+
+function formatTime(value?: number) {
+  if (!value) return "ещё не проверялся";
+  return new Intl.DateTimeFormat("ru", {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(value));
+}
+
+export default function AdminApp() {
+  const [tab, setTab] = useState<"cards" | "sources" | "transfer">("cards");
+  const [revision, setRevision] = useState(0);
+  const [message, setMessage] = useState("");
+  const [query, setQuery] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("");
+  const [cardForm, setCardForm] = useState<CardForm | null>(null);
+  const [cardError, setCardError] = useState("");
+  const [sourceForm, setSourceForm] = useState<FeedSource | null>(null);
+  const [sourceError, setSourceError] = useState("");
+  const [busySource, setBusySource] = useState("");
+  const refresh = () => setRevision((value) => value + 1);
+  const notify = (value: string) => {
+    setMessage(value);
+    setTimeout(() => setMessage(""), 4000);
+  };
+
+  const rows = useMemo(() => buildRows(), [revision]);
+  const admin = useMemo(() => readAdminContent(), [revision]);
+  const feedCache = useMemo(() => readFeedCache(), [revision]);
+  const sources = useMemo(() => readFeedSources(), [revision]);
+  const meta = useMemo(() => readFeedMeta(), [revision]);
+
+  const filteredRows = rows.filter((row) => {
+    const needle = query.trim().toLowerCase().replaceAll("ё", "е");
+    const haystack = normalize(row.raw.title + " " + row.raw.id + " " + row.raw.category).replaceAll("ё", "е");
+    return (
+      (!needle || haystack.includes(needle)) &&
+      (!categoryFilter || row.raw.category === categoryFilter)
+    );
+  });
+  const publishedCount = cards.length;
+  const draftCount = rows.filter((row) => row.published === false).length;
+  const enabledSources = sources.filter((source) => source.enabled).length;
+  const sourceCategories = new Set(sources.map((source) => source.category)).size;
+
+  function saveCard(event: FormEvent) {
+    event.preventDefault();
+    if (!cardForm) return;
+    try {
+      const known: KnownCard[] = cards.map((card) => ({
+        id: card.id,
+        category: card.category,
+      }));
+      const clean = sanitizeRawCard(formToRaw(cardForm), known, {
+        allowDraft: true,
+      });
+      upsertAdminCard(clean);
+      setCardForm(null);
+      setCardError("");
+      refresh();
+      notify("Карточка сохранена");
+    } catch (error) {
+      setCardError(error instanceof Error ? error.message : "Не удалось сохранить карточку");
+    }
+  }
+
+  function removeCard(row: CardRow) {
+    if (row.deleted) return;
+    if (row.origin === "base" || row.origin === "admin") {
+      deleteCatalogCard(row.raw.id);
+      refresh();
+      notify(row.origin === "base" ? "Базовая карточка скрыта локально" : "Карточка удалена");
+    }
+  }
+
+  function saveSource(event: FormEvent) {
+    event.preventDefault();
+    if (!sourceForm) return;
+    if (!sourceForm.name.trim()) {
+      setSourceError("Укажите название источника");
+      return;
+    }
+    try {
+      const url = new URL(sourceForm.url.trim());
+      if (!["http:", "https:"].includes(url.protocol))
+        throw Error("URL должен начинаться с http:// или https://");
+    } catch {
+      setSourceError("Укажите корректный URL источника");
+      return;
+    }
+    if (!CATEGORIES.includes(sourceForm.category as (typeof CATEGORIES)[number])) {
+      setSourceError("Выберите категорию");
+      return;
+    }
+    const list = sources.some((source) => source.id === sourceForm.id)
+      ? sources.map((source) =>
+          source.id === sourceForm.id
+            ? { ...sourceForm, name: sourceForm.name.trim(), url: sourceForm.url.trim(), params: { ...sourceForm.params } }
+            : source,
+        )
+      : [...sources, { ...sourceForm, name: sourceForm.name.trim(), url: sourceForm.url.trim(), params: { ...sourceForm.params } }];
+    saveFeedSources(list);
+    setSourceForm(null);
+    setSourceError("");
+    refresh();
+    notify("Источник сохранён");
+  }
+
+  async function checkSource(source: FeedSource) {
+    setBusySource(source.id);
+    try {
+      const { result, added } = await checkAndCacheSource(source);
+      refresh();
+      notify(
+        `«${source.name}»: получено ${result.cards.length}, новых ${added}, отклонено ${result.rejected}`,
+      );
+    } catch (error) {
+      refresh();
+      notify(
+        `«${source.name}»: ${error instanceof Error ? error.message : "ошибка загрузки"}`,
+      );
+    } finally {
+      setBusySource("");
+    }
+  }
+
+  async function importCards(file: File) {
+    try {
+      const parsed = JSON.parse(await file.text());
+      const list = Array.isArray(parsed)
+        ? parsed
+        : parsed && Array.isArray(parsed.cards)
+          ? parsed.cards
+          : null;
+      if (!list) throw Error("Ожидался массив карточек или объект { cards: […] }");
+      const current = readAdminContent();
+      const known: KnownCard[] = cards.map((card) => ({
+        id: card.id,
+        category: card.category,
+      }));
+      const accepted: RawContentCard[] = [];
+      let rejected = 0;
+      for (const item of list) {
+        try {
+          const clean = sanitizeRawCard(item, known, { allowDraft: true });
+          known.push({ id: clean.id, category: clean.category });
+          accepted.push(clean);
+        } catch {
+          rejected++;
+        }
+      }
+      const byId = new Map(current.cards.map((card) => [card.id, card]));
+      for (const card of accepted) byId.set(card.id, card);
+      saveAdminContent({
+        cards: [...byId.values()],
+        deleted: current.deleted.filter((id) => !accepted.some((card) => card.id === id)),
+      });
+      refresh();
+      notify(`Импортировано карточек: ${accepted.length}, отклонено: ${rejected}`);
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Не удалось импортировать файл");
+    }
+  }
+
+  async function importSources(file: File) {
+    try {
+      const parsed = JSON.parse(await file.text());
+      const list = Array.isArray(parsed)
+        ? parsed
+        : parsed && Array.isArray(parsed.sources)
+          ? parsed.sources
+          : null;
+      if (!list) throw Error("Ожидался массив источников или объект { sources: […] }");
+      const normalized = list
+        .map((source: unknown) => normalizeFeedSource(source))
+        .filter((source: FeedSource | null): source is FeedSource => source !== null);
+      if (!normalized.length) throw Error("В файле нет корректных источников");
+      const byId = new Map(sources.map((source) => [source.id, source]));
+      for (const source of normalized) byId.set(source.id, source);
+      saveFeedSources([...byId.values()]);
+      refresh();
+      notify(`Импортировано источников: ${normalized.length}`);
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Не удалось импортировать источники");
+    }
+  }
+
+  function download(name: string, data: unknown) {
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(
+      new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
+    );
+    link.download = name;
+    link.click();
+    URL.revokeObjectURL(link.href);
+  }
+
+  const updateParam = <K extends keyof FeedSourceParams>(
+    key: K,
+    value: FeedSourceParams[K],
+  ) => {
+    setSourceForm((form) => (form ? { ...form, params: { ...form.params, [key]: value } } : form));
+  };
+
+  return (
+    <div className="admin">
+      <div className="admin-top">
+        <a className="admin-back" href="/">
+          <ArrowLeft size={18} /> К ленте
+        </a>
+        <div>
+          <h1>Админ-панель «Любопытно»</h1>
+          <p className="admin-subtitle">
+            Локальный редактор: изменения сохраняются в этом браузере.
+          </p>
+        </div>
+      </div>
+
+      <div className="admin-tabs" role="tablist" aria-label="Разделы админки">
+        <button
+          role="tab"
+          aria-selected={tab === "cards"}
+          className={tab === "cards" ? "active" : ""}
+          onClick={() => setTab("cards")}
+        >
+          Карточки <span>{publishedCount}</span>
+        </button>
+        <button
+          role="tab"
+          aria-selected={tab === "sources"}
+          className={tab === "sources" ? "active" : ""}
+          onClick={() => setTab("sources")}
+        >
+          Источники ленты <span>{enabledSources}/{sources.length}</span>
+        </button>
+        <button
+          role="tab"
+          aria-selected={tab === "transfer"}
+          className={tab === "transfer" ? "active" : ""}
+          onClick={() => setTab("transfer")}
+        >
+          Импорт и экспорт
+        </button>
+      </div>
+
+      <div className="admin-stats">
+        <div><strong>{publishedCount}</strong><span>опубликовано</span></div>
+        <div><strong>{draftCount}</strong><span>скрыто/черновики</span></div>
+        <div><strong>{admin.cards.length}</strong><span>локальных правок</span></div>
+        <div><strong>{feedCache.length}</strong><span>загружено из лент</span></div>
+        <div><strong>{sourceCategories}/16</strong><span>категорий с источниками</span></div>
+      </div>
+
+      {tab === "cards" && (
+        <section className="admin-panel">
+          <div className="admin-toolbar">
+            <label className="search admin-search">
+              <Search size={18} />
+              <input
+                aria-label="Поиск по карточкам"
+                placeholder="Поиск по названию, id или категории"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+            </label>
+            <select
+              aria-label="Фильтр по категории"
+              value={categoryFilter}
+              onChange={(event) => setCategoryFilter(event.target.value)}
+            >
+              <option value="">Все категории</option>
+              {CATEGORIES.map((category) => (
+                <option key={category}>{category}</option>
+              ))}
+            </select>
+            <button
+              className="admin-primary"
+              onClick={() => {
+                setCardError("");
+                setCardForm(emptyForm(categoryFilter || "Наука"));
+              }}
+            >
+              <Plus size={17} /> Новая карточка
+            </button>
+          </div>
+
+          {cardForm && (
+            <form className="admin-form" onSubmit={saveCard}>
+              <div className="admin-form-head">
+                <h2>{cardForm.id && rows.some((row) => row.raw.id === cardForm.id) ? "Редактирование карточки" : "Новая карточка"}</h2>
+                <button type="button" className="admin-ghost" onClick={() => setCardForm(null)}>
+                  Закрыть
+                </button>
+              </div>
+              {cardError && <p className="admin-error" role="alert">{cardError}</p>}
+              <div className="admin-grid">
+                <label>
+                  <span>ID (slug)</span>
+                  <input
+                    value={cardForm.id}
+                    readOnly={rows.some((row) => row.raw.id === cardForm.id)}
+                    onChange={(event) => setCardForm({ ...cardForm, id: event.target.value })}
+                    placeholder="naprimer-novaya-kartochka"
+                    required
+                  />
+                </label>
+                <label>
+                  <span>Тип</span>
+                  <select value={cardForm.type} onChange={(event) => setCardForm({ ...cardForm, type: event.target.value as CardType })}>
+                    {CARD_TYPES.map((type) => <option key={type} value={type}>{typeLabels[type]}</option>)}
+                  </select>
+                </label>
+                <label>
+                  <span>Категория</span>
+                  <select value={cardForm.category} onChange={(event) => setCardForm({ ...cardForm, category: event.target.value })}>
+                    {CATEGORIES.map((category) => <option key={category}>{category}</option>)}
+                  </select>
+                </label>
+                <label>
+                  <span>Статус</span>
+                  <select value={cardForm.verificationStatus} onChange={(event) => setCardForm({ ...cardForm, verificationStatus: event.target.value as VerificationStatus })}>
+                    <option value="verified">проверена (в ленте)</option>
+                    <option value="draft">черновик (скрыта)</option>
+                    <option value="needs_review">нужна проверка (скрыта)</option>
+                  </select>
+                </label>
+                <label className="admin-wide">
+                  <span>Заголовок</span>
+                  <input value={cardForm.title} onChange={(event) => setCardForm({ ...cardForm, title: event.target.value })} required />
+                </label>
+                <label className="admin-wide">
+                  <span>Основной текст (15–40 секунд чтения)</span>
+                  <textarea rows={3} value={cardForm.content} onChange={(event) => setCardForm({ ...cardForm, content: event.target.value })} required />
+                </label>
+                <label className="admin-wide">
+                  <span>Подробное объяснение</span>
+                  <textarea rows={3} value={cardForm.detail} onChange={(event) => setCardForm({ ...cardForm, detail: event.target.value })} required />
+                </label>
+                <label>
+                  <span>Название источника</span>
+                  <input value={cardForm.source} onChange={(event) => setCardForm({ ...cardForm, source: event.target.value })} required />
+                </label>
+                <label>
+                  <span>URL источника (https)</span>
+                  <input type="url" value={cardForm.url} onChange={(event) => setCardForm({ ...cardForm, url: event.target.value })} required />
+                </label>
+                <label>
+                  <span>Автор</span>
+                  <input value={cardForm.author} onChange={(event) => setCardForm({ ...cardForm, author: event.target.value })} />
+                </label>
+                <label>
+                  <span>Книга / произведение</span>
+                  <input value={cardForm.bookTitle} onChange={(event) => setCardForm({ ...cardForm, bookTitle: event.target.value })} />
+                </label>
+                <label>
+                  <span>Цвет</span>
+                  <select value={cardForm.color} onChange={(event) => setCardForm({ ...cardForm, color: event.target.value })}>
+                    {CARD_COLORS.map((color) => <option key={color}>{color}</option>)}
+                  </select>
+                </label>
+                <label>
+                  <span>Теги (через запятую)</span>
+                  <input value={cardForm.tags} onChange={(event) => setCardForm({ ...cardForm, tags: event.target.value })} placeholder="память, внимание" />
+                </label>
+                <label>
+                  <span>Легенда для иллюстрации</span>
+                  <input value={cardForm.legend} onChange={(event) => setCardForm({ ...cardForm, legend: event.target.value })} />
+                </label>
+                <label>
+                  <span>Дата публикации (ISO)</span>
+                  <input value={cardForm.publishedAt} onChange={(event) => setCardForm({ ...cardForm, publishedAt: event.target.value })} placeholder="2026-01-01" />
+                </label>
+                <label className="admin-wide">
+                  <span>Связанные ID (через запятую; пусто — подберутся автоматически)</span>
+                  <input value={cardForm.relatedCardIds} onChange={(event) => setCardForm({ ...cardForm, relatedCardIds: event.target.value })} />
+                </label>
+                {cardForm.type === "quiz" && (
+                  <>
+                    <label>
+                      <span>Варианты ответа (каждый с новой строки)</span>
+                      <textarea rows={4} value={cardForm.options} onChange={(event) => setCardForm({ ...cardForm, options: event.target.value })} />
+                    </label>
+                    <label>
+                      <span>Индекс верного ответа (с 0)</span>
+                      <input type="number" min="0" value={cardForm.correct} onChange={(event) => setCardForm({ ...cardForm, correct: event.target.value })} />
+                    </label>
+                  </>
+                )}
+              </div>
+              <div className="admin-form-actions">
+                <button type="submit" className="admin-primary">Сохранить карточку</button>
+                <button type="button" className="admin-ghost" onClick={() => setCardForm(null)}>Отмена</button>
+                {rows.some((row) => row.raw.id === cardForm.id) && (
+                  <button
+                    type="button"
+                    className="admin-ghost"
+                    onClick={() => {
+                      resetBaseCard(cardForm.id);
+                      setCardForm(null);
+                      refresh();
+                      notify(baseIds.has(cardForm.id) ? "Возвращена базовая версия" : "Карточка удалена");
+                    }}
+                  >
+                    <RotateCcw size={15} /> {baseIds.has(cardForm.id) ? "Вернуть базовую версию" : "Удалить карточку"}
+                  </button>
+                )}
+              </div>
+            </form>
+          )}
+
+          <div className="admin-list">
+            {filteredRows.map((row) => (
+              <article className={"admin-row" + (row.deleted ? " is-hidden" : "")} key={row.origin + ":" + row.raw.id}>
+                <div className="admin-row-main">
+                  <div className="admin-badges">
+                    <span className={"badge " + row.raw.type}>{typeLabels[row.raw.type]}</span>
+                    <span className="badge muted">{row.raw.category}</span>
+                    <span className={"badge " + (row.published ? "ok" : "warn")}>
+                      {row.published ? statusLabels[row.raw.verificationStatus] : row.deleted ? "скрыта локально" : statusLabels[row.raw.verificationStatus]}
+                    </span>
+                    <span className="badge muted">{row.origin === "base" ? "из каталога" : row.origin === "admin" ? "локальная правка" : "из ленты"}</span>
+                  </div>
+                  <h3>{row.raw.title || "(без заголовка)"}</h3>
+                  <p className="admin-id">{row.raw.id}</p>
+                </div>
+                <div className="admin-row-actions">
+                  <button
+                    type="button"
+                    className="admin-ghost"
+                    onClick={() => {
+                      setCardError("");
+                      setCardForm(toForm(row.raw));
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
+                  >
+                    <Pencil size={15} /> Редактировать
+                  </button>
+                  {row.deleted ? (
+                    <button
+                      type="button"
+                      className="admin-ghost"
+                      onClick={() => {
+                        resetBaseCard(row.raw.id);
+                        refresh();
+                        notify("Карточка возвращена в ленту");
+                      }}
+                    >
+                      <RotateCcw size={15} /> Вернуть
+                    </button>
+                  ) : row.origin !== "feed" ? (
+                    <button
+                      type="button"
+                      className="admin-ghost danger"
+                      onClick={() => removeCard(row)}
+                    >
+                      <Trash2 size={15} /> Удалить
+                    </button>
+                  ) : null}
+                </div>
+              </article>
+            ))}
+            {!filteredRows.length && <p className="admin-muted">Ничего не найдено.</p>}
+          </div>
+        </section>
+      )}
+
+      {tab === "sources" && (
+        <section className="admin-panel">
+          <div className="admin-notice">
+            Для каждой категории можно задать несколько JSON-источников. Новые карточки
+            запрашиваются, когда пользователь доходит до конца ленты; при отсутствии сети
+            используются уже загруженные и закэшированные карточки.
+          </div>
+          {sourceForm && (
+            <form className="admin-form" onSubmit={saveSource}>
+              <div className="admin-form-head">
+                <h2>{sources.some((source) => source.id === sourceForm.id) ? "Редактирование источника" : "Новый источник"}</h2>
+                <button type="button" className="admin-ghost" onClick={() => setSourceForm(null)}>Закрыть</button>
+              </div>
+              {sourceError && <p className="admin-error" role="alert">{sourceError}</p>}
+              <div className="admin-grid">
+                <label>
+                  <span>Название</span>
+                  <input value={sourceForm.name} onChange={(event) => setSourceForm({ ...sourceForm, name: event.target.value })} required />
+                </label>
+                <label>
+                  <span>Категория</span>
+                  <select value={sourceForm.category} onChange={(event) => setSourceForm({ ...sourceForm, category: event.target.value })}>
+                    {CATEGORIES.map((category) => <option key={category}>{category}</option>)}
+                  </select>
+                </label>
+                <label className="admin-wide">
+                  <span>URL JSON-ленты (http/https, должен разрешать CORS)</span>
+                  <input type="url" value={sourceForm.url} onChange={(event) => setSourceForm({ ...sourceForm, url: event.target.value })} placeholder="https://example.org/feed.json" required />
+                </label>
+                <label>
+                  <span>Лимит карточек за загрузку</span>
+                  <input type="number" min="1" max="30" value={sourceForm.params.limit} onChange={(event) => updateParam("limit", Number(event.target.value))} />
+                </label>
+                <label>
+                  <span>Порядок</span>
+                  <select value={sourceForm.params.order} onChange={(event) => updateParam("order", event.target.value as FeedOrder)}>
+                    <option value="newest">сначала новые</option>
+                    <option value="oldest">сначала старые</option>
+                    <option value="shortest">сначала короткие</option>
+                    <option value="random">случайно</option>
+                  </select>
+                </label>
+                <label>
+                  <span>Мин. время чтения, сек</span>
+                  <input type="number" min="0" max="40" value={sourceForm.params.minReadingSeconds} onChange={(event) => updateParam("minReadingSeconds", Number(event.target.value))} />
+                </label>
+                <label>
+                  <span>Макс. время чтения, сек</span>
+                  <input type="number" min="15" max="40" value={sourceForm.params.maxReadingSeconds} onChange={(event) => updateParam("maxReadingSeconds", Number(event.target.value))} />
+                </label>
+                <label>
+                  <span>Теги «включить» (через запятую)</span>
+                  <input value={sourceForm.params.includeTags.join(", ")} onChange={(event) => updateParam("includeTags", event.target.value.split(",").map((tag) => tag.trim().toLowerCase()).filter(Boolean))} />
+                </label>
+                <label>
+                  <span>Теги «исключить» (через запятую)</span>
+                  <input value={sourceForm.params.excludeTags.join(", ")} onChange={(event) => updateParam("excludeTags", event.target.value.split(",").map((tag) => tag.trim().toLowerCase()).filter(Boolean))} />
+                </label>
+                <label>
+                  <span>Макс. возраст, дней (0 — без ограничения)</span>
+                  <input type="number" min="0" max="3650" value={sourceForm.params.maxAgeDays} onChange={(event) => updateParam("maxAgeDays", Number(event.target.value))} />
+                </label>
+                <label>
+                  <span>Пауза между проверками, минут</span>
+                  <input type="number" min="0" max="10080" value={sourceForm.params.cooldownMinutes} onChange={(event) => updateParam("cooldownMinutes", Number(event.target.value))} />
+                </label>
+                <label className="admin-check">
+                  <input type="checkbox" checked={sourceForm.enabled} onChange={(event) => setSourceForm({ ...sourceForm, enabled: event.target.checked })} />
+                  <span>Источник включён</span>
+                </label>
+              </div>
+              <div className="admin-form-actions">
+                <button type="submit" className="admin-primary">Сохранить источник</button>
+                <button type="button" className="admin-ghost" onClick={() => setSourceForm(null)}>Отмена</button>
+              </div>
+            </form>
+          )}
+          <div className="admin-source-groups">
+            {CATEGORIES.map((category) => {
+              const list = sources.filter((source) => source.category === category);
+              return (
+                <section className="admin-source-group" key={category}>
+                  <div className="admin-group-head">
+                    <h3>{category} <span>{list.length}</span></h3>
+                    <button
+                      type="button"
+                      className="admin-ghost"
+                      onClick={() => {
+                        setSourceError("");
+                        setSourceForm(emptySource(category));
+                        window.scrollTo({ top: 0, behavior: "smooth" });
+                      }}
+                    >
+                      <Plus size={15} /> Добавить источник
+                    </button>
+                  </div>
+                  {!list.length && <p className="admin-muted">Источники не заданы.</p>}
+                  {list.map((source) => {
+                    const info = meta[source.id];
+                    return (
+                      <article className="admin-source" key={source.id}>
+                        <div className="admin-source-main">
+                          <h4>
+                            {source.name}{" "}
+                            <span className={"badge " + (source.enabled ? "ok" : "muted")}>
+                              {source.enabled ? "включён" : "выключен"}
+                            </span>
+                          </h4>
+                          <a href={source.url} target="_blank" rel="noreferrer" className="admin-url">
+                            <Link2 size={13} /> {source.url}
+                          </a>
+                          <p className="admin-params">{sourceSummary(source)}</p>
+                          <p className="admin-meta">
+                            {info
+                              ? `${info.lastStatus === "ok" ? "Последняя проверка" : "Ошибка"}: ${formatTime(info.lastFetchedAt)} · ${info.lastMessage}`
+                              : "Ещё не проверялся"}
+                          </p>
+                        </div>
+                        <div className="admin-row-actions">
+                          <label className="admin-toggle" title="Включить или выключить источник">
+                            <input
+                              type="checkbox"
+                              aria-label={"Включить источник " + source.name}
+                              checked={source.enabled}
+                              onChange={(event) => {
+                                saveFeedSources(
+                                  sources.map((item) =>
+                                    item.id === source.id
+                                      ? { ...item, enabled: event.target.checked }
+                                      : item,
+                                  ),
+                                );
+                                refresh();
+                              }}
+                            />
+                          </label>
+                          <button
+                            type="button"
+                            className="admin-ghost"
+                            disabled={busySource === source.id}
+                            onClick={() => void checkSource(source)}
+                          >
+                            <RefreshCw size={15} className={busySource === source.id ? "spin" : ""} />
+                            {busySource === source.id ? "Проверяем…" : "Проверить и загрузить"}
+                          </button>
+                          <button
+                            type="button"
+                            className="admin-ghost"
+                            onClick={() => {
+                              setSourceError("");
+                              setSourceForm({ ...source, params: { ...source.params, includeTags: [...source.params.includeTags], excludeTags: [...source.params.excludeTags] } });
+                              window.scrollTo({ top: 0, behavior: "smooth" });
+                            }}
+                          >
+                            <Pencil size={15} /> Редактировать
+                          </button>
+                          <button
+                            type="button"
+                            className="admin-ghost danger"
+                            onClick={() => {
+                              saveFeedSources(sources.filter((item) => item.id !== source.id));
+                              refresh();
+                              notify("Источник удалён");
+                            }}
+                          >
+                            <Trash2 size={15} /> Удалить
+                          </button>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </section>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {tab === "transfer" && (
+        <section className="admin-panel">
+          <div className="admin-transfer-grid">
+            <article className="admin-card">
+              <h2><FileJson size={20} /> Каталог карточек</h2>
+              <p>Экспорт всех опубликованных карточек в формате редакционного JSON. Импорт добавляет или обновляет карточки локально.</p>
+              <div className="admin-form-actions">
+                <button
+                  type="button"
+                  className="admin-primary"
+                  onClick={() => {
+                    download("lyubopytno-catalog.json", cards.map(toRawCard));
+                    notify("Каталог экспортирован");
+                  }}
+                >
+                  <Download size={16} /> Экспорт карточек JSON
+                </button>
+                <label className="admin-primary file-button">
+                  <Upload size={16} /> Импорт карточек JSON
+                  <input
+                    type="file"
+                    hidden
+                    accept="application/json,.json"
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      event.target.value = "";
+                      if (file) void importCards(file);
+                    }}
+                  />
+                </label>
+              </div>
+            </article>
+            <article className="admin-card">
+              <h2><Link2 size={20} /> Источники ленты</h2>
+              <p>Экспорт и импорт настроек категорийных источников. Формат: массив объектов с id, name, url, category, enabled и params.</p>
+              <div className="admin-form-actions">
+                <button
+                  type="button"
+                  className="admin-primary"
+                  onClick={() => {
+                    download("lyubopytno-feed-sources.json", sources);
+                    notify("Источники экспортированы");
+                  }}
+                >
+                  <Download size={16} /> Экспорт источников JSON
+                </button>
+                <label className="admin-primary file-button">
+                  <Upload size={16} /> Импорт источников JSON
+                  <input
+                    type="file"
+                    hidden
+                    accept="application/json,.json"
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      event.target.value = "";
+                      if (file) void importSources(file);
+                    }}
+                  />
+                </label>
+              </div>
+            </article>
+            <article className="admin-card">
+              <h2><CheckCircle2 size={20} /> Локальные данные</h2>
+              <p>
+                Локальных правок: {admin.cards.length}, скрытых базовых карточек: {admin.deleted.length},
+                загруженных из лент: {feedCache.length}.
+              </p>
+              <div className="admin-form-actions">
+                <button
+                  type="button"
+                  className="admin-ghost"
+                  onClick={() => {
+                    resetAdminContent();
+                    refresh();
+                    notify("Локальные правки каталога сброшены");
+                  }}
+                >
+                  <XCircle size={16} /> Сбросить правки каталога
+                </button>
+                <button
+                  type="button"
+                  className="admin-ghost danger"
+                  onClick={() => {
+                    clearFeedCache();
+                    refresh();
+                    notify("Кэш загруженных из лент карточек очищен");
+                  }}
+                >
+                  <Trash2 size={16} /> Очистить кэш лент
+                </button>
+              </div>
+            </article>
+            <article className="admin-card admin-help">
+              <h2>Формат JSON-ленты</h2>
+              <p>Источник должен отдавать массив карточек или объект <code>{"{ cards: [...] }"}</code> с CORS-заголовками.</p>
+              <pre>{`{
+  "id": "novyj-fakt",
+  "type": "fact",
+  "title": "Заголовок",
+  "content": "Основной текст до 40 секунд",
+  "detail": "Подробное объяснение",
+  "url": "https://source.example/item",
+  "source": "Название источника",
+  "tags": ["тема"],
+  "color": "blue",
+  "relatedCardIds": ["venus"]
+}`}</pre>
+              <p>Категория берётся из настроек источника. Статус, если не указан, считается проверенным; карточки с явным статусом draft или needs_review отклоняются.</p>
+            </article>
+          </div>
+        </section>
+      )}
+
+      {message && (
+        <div className="admin-toast" role="status" aria-live="polite">
+          {message}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function normalize(value: string) {
+  return value.toLowerCase().replace(/\s+/g, " ").trim();
+}

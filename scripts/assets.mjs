@@ -1,0 +1,149 @@
+import { createHash } from "node:crypto";
+import { access, mkdir, readFile, writeFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { Resvg } from "@resvg/resvg-js";
+
+const fontFiles = ["Manrope-Regular.ttf", "Manrope-Bold.ttf", "Literata-Italic.ttf"].map(
+  (name) => fileURLToPath(new URL("./fonts/" + name, import.meta.url)),
+);
+const posterFonts = {
+  fontFiles,
+  loadSystemFonts: false,
+  defaultFontFamily: "Manrope",
+};
+
+export const cards = JSON.parse(
+  await readFile(new URL("../src/content.json", import.meta.url)),
+);
+export const origin = new URL(
+  process.env.VITE_APP_URL || "http://localhost:5173",
+).origin;
+export const escape = (value) =>
+  String(value).replace(
+    /[&<>"']/g,
+    (c) =>
+      ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&apos;",
+      })[c],
+  );
+const colors = {
+  peach: "#eee4d5",
+  blue: "#dce7e9",
+  green: "#e2e8d4",
+  rose: "#efdfda",
+  sand: "#e8dfc7",
+  lavender: "#e6dfeb",
+};
+
+function lines(text, limit) {
+  const result = [""];
+  for (const word of text.split(/\s+/)) {
+    const current = result.at(-1);
+    if (current.length && current.length + word.length + 1 > limit)
+      result.push(word);
+    else result[result.length - 1] = [current, word].filter(Boolean).join(" ");
+  }
+  return result;
+}
+function poster(card, height) {
+  let y = height === 1920 ? 720 : 410;
+  const textBlock = (value, width, size, leading, bold = false) =>
+    lines(value, width)
+      .map((line) => {
+        y += leading;
+        return (
+          '<text x="72" y="' +
+          y +
+          '" font-size="' +
+          size +
+          '" font-weight="' +
+          (bold ? "bold" : "normal") +
+          '">' +
+          escape(line) +
+          "</text>"
+        );
+      })
+      .join("");
+  const art = card.legend
+    ? '<text x="540" y="52" text-anchor="middle" font-size="76">' +
+      escape(card.legend) +
+      "</text>"
+    : {
+        fact: '<ellipse cx="550" cy="0" rx="340" ry="74" transform="rotate(-12 550 0)" fill="none" stroke="#907254" stroke-width="3"/><circle cx="550" r="115" fill="#c08965"/>',
+        history:
+          '<circle cx="530" r="123" fill="#c5a35b"/><circle cx="530" r="80" fill="none" stroke="#e9dcb9" stroke-width="4"/><circle cx="530" r="15" fill="#413d33"/>',
+        effect:
+          '<path d="M405 -70H600V35Q600 100 505 100T405 35Z M600 -50Q736 -50 632 28L600 32" fill="none" stroke="#91695b" stroke-width="12"/>',
+        book: '<path d="M345 -68Q430 -98 535 -52Q640 -98 725 -68V70Q640 42 535 92Q430 42 345 70Z M535 -52V92" fill="none" stroke="#637657" stroke-width="8"/>',
+      }[card.type] ||
+      '<text x="540" y="52" text-anchor="middle" fill="#728272" font-size="108">' +
+        ({
+          quiz: "О · Р",
+          quote: "«  »",
+          science: "3 сердца",
+          thought: "Корабль Тесея",
+        }[card.type] || "") +
+        "</text>";
+  return (
+    '<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="' +
+    height +
+    '" font-family="Manrope" fill="#29392f"><rect width="100%" height="100%" fill="' +
+    colors[card.color] +
+    '"/><text x="72" y="100" font-size="36">' +
+    escape(card.category) +
+    '</text><g transform="translate(0 ' +
+    y * 0.62 +
+    ')" font-family="Literata" font-style="italic">' +
+    art +
+    "</g>" +
+    textBlock(card.title, 23, 60, 74, true) +
+    textBlock(card.content, 44, 34, 52) +
+    '<text x="72" y="' +
+    (height - 75) +
+    '" font-size="30">любопытно.</text><text x="1008" y="' +
+    (height - 75) +
+    '" text-anchor="end" font-size="25">' +
+    escape(new URL(origin).host) +
+    "</text></svg>"
+  );
+}
+
+await mkdir("public/share", { recursive: true });
+const icon = await readFile("public/icon.svg", "utf8");
+for (const size of [180, 192, 512]) {
+  const png = new Resvg(icon, { fitTo: { mode: "width", value: size } })
+    .render()
+    .asPng();
+  await writeFile("public/icon-" + size + ".png", png);
+}
+const cacheFile = "node_modules/.cache/curious-posters.json";
+let cached = {};
+try {
+  cached = JSON.parse(await readFile(cacheFile, "utf8"));
+} catch {
+  /* First build. */
+}
+const next = {};
+for (const card of cards) {
+  for (const height of [1350, 1920]) {
+    const svg = poster(card, height);
+    const file = "public/share/" + card.id + "-" + height + ".png";
+    const fingerprint = createHash("sha256").update(svg).digest("hex");
+    next[file] = fingerprint;
+    if (cached[file] === fingerprint) {
+      try {
+        await access(file);
+        continue;
+      } catch {
+        /* Regenerate missing files. */
+      }
+    }
+    await writeFile(file, new Resvg(svg, { font: posterFonts }).render().asPng());
+  }
+}
+await mkdir("node_modules/.cache", { recursive: true });
+await writeFile(cacheFile, JSON.stringify(next));
