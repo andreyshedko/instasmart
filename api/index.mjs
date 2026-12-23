@@ -1,11 +1,10 @@
-import { createPool, initDb } from "../server/db.mjs";
-import { createApp, ensureAdmin, ensureVapid } from "../server/index.mjs";
-
 let appPromise = null;
 
 async function getApp() {
   if (!appPromise) {
     appPromise = (async () => {
+      const { createPool, initDb } = await import("../server/db.mjs");
+      const { createApp, ensureAdmin, ensureVapid } = await import("../server/index.mjs");
       const pool = createPool();
       await initDb(pool);
       await ensureAdmin(
@@ -33,7 +32,12 @@ export default async function handler(req, res) {
     if (!res.headersSent) {
       res.statusCode = 500;
       res.setHeader("Content-Type", "application/json");
-      res.end(JSON.stringify({ error: "Ошибка инициализации сервера" }));
+      res.end(
+        JSON.stringify({
+          error: "Ошибка инициализации сервера",
+          detail: error instanceof Error ? error.message : String(error),
+        }),
+      );
     }
   }
 }
