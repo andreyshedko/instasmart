@@ -232,6 +232,7 @@ function emptySource(category: string): FeedSource {
     url: "",
     category,
     enabled: true,
+    kind: "json",
     params: { ...DEFAULT_FEED_PARAMS },
   };
 }
@@ -409,6 +410,10 @@ export default function AdminApp() {
   }
 
   async function checkSource(source: FeedSource) {
+    if (source.kind === "reference") {
+      notify("Это справочный URL из карточек, а не JSON-лента. Замените URL и выберите тип «JSON-лента».");
+      return;
+    }
     setBusySource(source.id);
     try {
       const { result, added } = await checkAndCacheSource(source);
@@ -844,8 +849,15 @@ export default function AdminApp() {
                     {CATEGORIES.map((category) => <option key={category}>{category}</option>)}
                   </select>
                 </label>
+                <label>
+                  <span>Тип источника</span>
+                  <select value={sourceForm.kind ?? "json"} onChange={(event) => setSourceForm({ ...sourceForm, kind: event.target.value === "reference" ? "reference" : "json" })}>
+                    <option value="json">JSON-лента (загружает карточки)</option>
+                    <option value="reference">URL из существующих карточек (справочный)</option>
+                  </select>
+                </label>
                 <label className="admin-wide">
-                  <span>URL JSON-ленты (http/https, должен разрешать CORS)</span>
+                  <span>URL источника (для JSON-ленты — http/https с CORS)</span>
                   <input type="url" value={sourceForm.url} onChange={(event) => setSourceForm({ ...sourceForm, url: event.target.value })} placeholder="https://example.org/feed.json" required />
                 </label>
                 <label>
@@ -923,9 +935,16 @@ export default function AdminApp() {
                         <div className="admin-source-main">
                           <h4>
                             {source.name}{" "}
-                            <span className={"badge " + (source.enabled ? "ok" : "muted")}>
-                              {source.enabled ? "включён" : "выключен"}
-                            </span>
+                            {source.kind === "reference" ? (
+                              <>
+                                <span className="badge muted">URL из карточек</span>
+                                <span className="badge muted">справочный</span>
+                              </>
+                            ) : (
+                              <span className={"badge " + (source.enabled ? "ok" : "muted")}>
+                                {source.enabled ? "включён" : "выключен"}
+                              </span>
+                            )}
                           </h4>
                           <a href={source.url} target="_blank" rel="noreferrer" className="admin-url">
                             <Link2 size={13} /> {source.url}
@@ -938,32 +957,36 @@ export default function AdminApp() {
                           </p>
                         </div>
                         <div className="admin-row-actions">
-                          <label className="admin-toggle" title="Включить или выключить источник">
-                            <input
-                              type="checkbox"
-                              aria-label={"Включить источник " + source.name}
-                              checked={source.enabled}
-                              onChange={(event) => {
-                                saveFeedSources(
-                                  sources.map((item) =>
-                                    item.id === source.id
-                                      ? { ...item, enabled: event.target.checked }
-                                      : item,
-                                  ),
-                                );
-                                refresh();
-                              }}
-                            />
-                          </label>
-                          <button
-                            type="button"
-                            className="admin-ghost"
-                            disabled={busySource === source.id}
-                            onClick={() => void checkSource(source)}
-                          >
-                            <RefreshCw size={15} className={busySource === source.id ? "spin" : ""} />
-                            {busySource === source.id ? "Проверяем…" : "Проверить и загрузить"}
-                          </button>
+                          {source.kind !== "reference" && (
+                            <>
+                              <label className="admin-toggle" title="Включить или выключить источник">
+                                <input
+                                  type="checkbox"
+                                  aria-label={"Включить источник " + source.name}
+                                  checked={source.enabled}
+                                  onChange={(event) => {
+                                    saveFeedSources(
+                                      sources.map((item) =>
+                                        item.id === source.id
+                                          ? { ...item, enabled: event.target.checked }
+                                          : item,
+                                      ),
+                                    );
+                                    refresh();
+                                  }}
+                                />
+                              </label>
+                              <button
+                                type="button"
+                                className="admin-ghost"
+                                disabled={busySource === source.id}
+                                onClick={() => void checkSource(source)}
+                              >
+                                <RefreshCw size={15} className={busySource === source.id ? "spin" : ""} />
+                                {busySource === source.id ? "Проверяем…" : "Проверить и загрузить"}
+                              </button>
+                            </>
+                          )}
                           <button
                             type="button"
                             className="admin-ghost"

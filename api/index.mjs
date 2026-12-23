@@ -4,9 +4,10 @@ async function getApp() {
   if (!appPromise) {
     appPromise = (async () => {
       const { createPool, initDb } = await import("../server/db.mjs");
-      const { createApp, ensureVapid } = await import("../server/index.mjs");
+      const { createApp, ensureUsedSources, ensureVapid } = await import("../server/index.mjs");
       const pool = createPool();
       await initDb(pool);
+      await ensureUsedSources(pool);
       const vapid = await ensureVapid(pool);
       return createApp({ pool, vapid });
     })().catch((error) => {

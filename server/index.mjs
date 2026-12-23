@@ -1,6 +1,7 @@
 import express from "express";
 import * as webpush from "web-push";
 import baseCards from "../src/content.json" with { type: "json" };
+import usedFeedSources from "../src/usedFeedSources.json" with { type: "json" };
 import { readFile, stat } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -28,6 +29,16 @@ function normalizeEmail(value) {
 
 function validEmail(email) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length <= 254;
+}
+
+export async function ensureUsedSources(pool) {
+  for (const source of usedFeedSources) {
+    await pool.query(
+      "INSERT INTO feed_sources (id, data) VALUES ($1, $2) ON CONFLICT (id) DO NOTHING",
+      [source.id, source],
+    );
+  }
+  return usedFeedSources.length;
 }
 
 export async function ensureVapid(pool) {
@@ -711,6 +722,7 @@ export function createApp({ pool, vapid, githubFetch }) {
 async function main() {
   const pool = createPool();
   await initDb(pool);
+  await ensureUsedSources(pool);
   const vapid = await ensureVapid(pool);
   const app = createApp({ pool, vapid });
   const port = Number(process.env.PORT || 8787);

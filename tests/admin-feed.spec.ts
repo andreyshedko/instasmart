@@ -99,7 +99,7 @@ test("админка: источник категории загружает к�
   await group.getByRole("button", { name: "Добавить источник" }).click();
   const form = page.locator(".admin-form");
   await form.getByLabel("Название").fill("Космическая лента");
-  await form.getByLabel(/URL JSON-ленты/).fill("https://feeds.example/space.json");
+  await form.getByLabel(/URL источника/).fill("https://feeds.example/space.json");
   await form.getByLabel("Лимит карточек за загрузку").fill("5");
   await form.getByRole("button", { name: "Сохранить источник" }).click();
   await expect(page.locator(".admin-toast")).toContainText("Источник сохранён");

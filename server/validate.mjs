@@ -145,6 +145,7 @@ export function normalizeSource(input) {
     url,
     category,
     enabled: input.enabled !== false,
+    kind: input.kind === "reference" ? "reference" : "json",
     params: {
       limit: Number.isFinite(params.limit) ? Math.min(30, Math.max(1, Math.round(params.limit))) : 8,
       minReadingSeconds: Number.isFinite(params.minReadingSeconds)

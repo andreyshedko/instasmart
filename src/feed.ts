@@ -3,6 +3,7 @@ import { cards } from "./catalog";
 import { sanitizeRawCard, type KnownCard } from "./ingest";
 import { appendFeedCache, type CachedFeedCard } from "./localContent";
 import { isDuplicateCard } from "./moderation";
+import usedFeedSources from "./usedFeedSources.json";
 
 export type FeedOrder = "newest" | "oldest" | "shortest" | "random";
 
@@ -23,6 +24,7 @@ export interface FeedSource {
   url: string;
   category: string;
   enabled: boolean;
+  kind?: "json" | "reference";
   params: FeedSourceParams;
 }
 
@@ -145,13 +147,21 @@ export function normalizeFeedSource(input: unknown): FeedSource | null {
     url,
     category,
     enabled: raw.enabled !== false,
+    kind: raw.kind === "reference" ? "reference" : "json",
     params: sanitizeSourceParams(raw.params),
   };
 }
 
+export function defaultUsedSources(): FeedSource[] {
+  return (usedFeedSources as unknown[])
+    .map(normalizeFeedSource)
+    .filter((source): source is FeedSource => source !== null);
+}
+
 export function readFeedSources(): FeedSource[] {
-  const data = readJson<unknown>(SOURCES_KEY, []);
-  if (!Array.isArray(data)) return [];
+  const data = readJson<unknown>(SOURCES_KEY, null);
+  if (data === null || data === undefined) return defaultUsedSources();
+  if (!Array.isArray(data)) return defaultUsedSources();
   return data
     .map(normalizeFeedSource)
     .filter((source): source is FeedSource => source !== null);
@@ -316,6 +326,8 @@ export async function checkAndCacheSource(
   source: FeedSource,
   options: { fetchImpl?: typeof fetch; now?: number } = {},
 ) {
+  if (source.kind === "reference")
+    throw Error("Это справочный URL из карточек, а не JSON-лента. Замените URL и тип источника.");
   const now = options.now ?? Date.now();
   const meta = readFeedMeta();
   try {
@@ -419,7 +431,10 @@ async function runLoadMore(options: LoadMoreOptions): Promise<LoadMoreResult> {
       rejected: 0,
     };
   const all = readFeedSources().filter(
-    (source) => source.enabled && (!options.category || source.category === options.category),
+    (source) =>
+      source.enabled &&
+      source.kind !== "reference" &&
+      (!options.category || source.category === options.category),
   );
   if (!all.length)
     return {

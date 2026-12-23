@@ -1,7 +1,7 @@
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
 import { createPool, initDb } from "./db.mjs";
-import { createApp, ensureVapid } from "./index.mjs";
+import { createApp, ensureUsedSources, ensureVapid } from "./index.mjs";
 
 const pool = createPool(process.env.TEST_DATABASE_URL || "postgres://localhost/lyubopytno_test");
 let server;
@@ -33,6 +33,7 @@ before(async () => {
   process.env.ADMIN_GITHUB_LOGINS = "alloweduser";
   process.env.APP_URL = "http://admin.test";
   const vapid = await ensureVapid(pool);
+  await ensureUsedSources(pool);
   const githubFetch = async (url, options = {}) => {
     const target = String(url);
     if (target.includes("/login/oauth/access_token")) {
@@ -241,8 +242,11 @@ test("админ: карточки, источники, динамические
   assert.equal(publicSources.data.length, 1);
   assert.equal(publicSources.data[0].params.limit, 5);
 
+  const adminSources = await api("/api/admin/sources", { token: adminToken });
+  assert.ok(adminSources.data.length >= 70);
+  assert.ok(adminSources.data.some((item) => item.kind === "reference"));
   const stats = await api("/api/admin/stats", { token: adminToken });
-  assert.equal(stats.data.feedSources, 1);
+  assert.ok(stats.data.feedSources >= 71);
   assert.ok(stats.data.publishedCards >= 132);
 
   await api("/api/admin/sources/server-source", { method: "DELETE", token: adminToken });

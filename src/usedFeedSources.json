@@ -1,0 +1,1262 @@
+[
+  {
+    "id": "used-001",
+    "name": "Exploratorium · Слепота к изменениям",
+    "url": "https://annex.exploratorium.edu/xref/exhibits/change_blindness.html",
+    "category": "Психология",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-002",
+    "name": "Journal of Political Economy · Канеман, Кнетч и Талер",
+    "url": "https://doi.org/10.1086/261737",
+    "category": "Психология",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-003",
+    "name": "OpenStax · Psychology 2e, социальная психология",
+    "url": "https://openstax.org/books/psychology-2e/pages/12-key-terms",
+    "category": "Психология",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-004",
+    "name": "OpenStax · Статистика, сбор данных",
+    "url": "https://openstax.org/books/introductory-statistics-2e/pages/1-key-terms",
+    "category": "Наука",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-005",
+    "name": "OpenStax · Физика, звук",
+    "url": "https://openstax.org/books/physics/pages/14-key-terms",
+    "category": "Наука",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-006",
+    "name": "Exploratorium · Вращение и момент инерции",
+    "url": "https://www.exploratorium.edu/snacks/momentum-machine",
+    "category": "Наука",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-007",
+    "name": "NIST · Весы Киббла",
+    "url": "https://www.nist.gov/si-redefinition/kilogram/kilogram-kibble-balance",
+    "category": "Наука",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-008",
+    "name": "Library of Congress · Страховые карты Sanborn",
+    "url": "https://guides.loc.gov/fire-insurance-maps/sanborn-interpreting",
+    "category": "История",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-009",
+    "name": "NASA · Обложка золотой пластинки",
+    "url": "https://science.nasa.gov/mission/voyager/golden-record-cover/",
+    "category": "История",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-010",
+    "name": "Library of Congress · Устройство страховых атласов",
+    "url": "https://www.loc.gov/static/collections/sanborn-maps/about-this-collection/overview.html",
+    "category": "История",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-011",
+    "name": "NIST · Правило високосного года",
+    "url": "https://www.nist.gov/blogs/taking-measure/leap-day-here-it-doesnt-have-be-your-standard-weekday",
+    "category": "История",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-012",
+    "name": "National Park Service · Датировка древесины",
+    "url": "https://www.nps.gov/tont/learn/nature/dendrochronology.htm",
+    "category": "История",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-013",
+    "name": "Ship of Theseus · обзор и ссылки",
+    "url": "https://en.wikipedia.org/wiki/Ship_of_Theseus",
+    "category": "Философия",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-014",
+    "name": "Льюис Кэрролл · «Зазеркалье», глава II",
+    "url": "https://www.gutenberg.org/cache/epub/12/pg12-images.html",
+    "category": "Философия",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-015",
+    "name": "Project Gutenberg · Платон, «Государство», книга VII",
+    "url": "https://www.gutenberg.org/ebooks/1497",
+    "category": "Философия",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-016",
+    "name": "Project Gutenberg · Генри Дэвид Торо, «Уолден, или Жизнь в лесу»",
+    "url": "https://www.gutenberg.org/ebooks/205",
+    "category": "Философия",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-017",
+    "name": "Project Gutenberg · Томас Гоббс, «Левиафан», глава XVII",
+    "url": "https://www.gutenberg.org/ebooks/3207",
+    "category": "Философия",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-018",
+    "name": "OpenStax · Экономика, издержки производства",
+    "url": "https://openstax.org/books/principles-economics-3e/pages/7-key-terms",
+    "category": "Бизнес",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-019",
+    "name": "GS1 US · Первая покупка по UPC",
+    "url": "https://www.gs1us.org/industries-and-insights/media-center/press-releases/gs1-us-celebrates-50-year-barcode-scanniversary",
+    "category": "Бизнес",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-020",
+    "name": "OpenStax · Экономика, общественные блага",
+    "url": "https://openstax.org/books/principles-economics-3e/pages/13-key-terms",
+    "category": "Деньги и экономика",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-021",
+    "name": "OpenStax · Экономика, эластичность",
+    "url": "https://openstax.org/books/principles-economics-3e/pages/5-key-terms",
+    "category": "Деньги и экономика",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-022",
+    "name": "OpenStax · Управленческий учёт, анализ затрат и объёма",
+    "url": "https://openstax.org/books/principles-managerial-accounting/pages/3-key-terms",
+    "category": "Деньги и экономика",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-023",
+    "name": "ФРБ Сент-Луиса · Альтернативная стоимость",
+    "url": "https://www.stlouisfed.org/-/media/project/frbstl/stlouisfed/education/lessons/pdf/general-econ-entrance-exit-tickets.pdf",
+    "category": "Деньги и экономика",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-024",
+    "name": "MDN · Медиазапросы и доступность",
+    "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Media_queries/Using_for_accessibility",
+    "category": "Технологии",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-025",
+    "name": "MDN · Изображения в HTML",
+    "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/img",
+    "category": "Технологии",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-026",
+    "name": "W3C · Каноническая нормализация",
+    "url": "https://www.w3.org/wiki/I18N/CanonicalNormalizationIssues",
+    "category": "Технологии",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-027",
+    "name": "OpenStax · Psychology 2e, память",
+    "url": "https://openstax.org/books/psychology-2e/pages/8-key-terms",
+    "category": "Человеческий мозг",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-028",
+    "name": "Exploratorium · Слепое пятно",
+    "url": "https://www.exploratorium.edu/snacks/blind-spot",
+    "category": "Человеческий мозг",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-029",
+    "name": "OpenStax · Psychology 2e, социальная психология",
+    "url": "https://openstax.org/books/psychology-2e/pages/12-key-terms",
+    "category": "Отношения",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-030",
+    "name": "Институт Готтмана · Приглашения к контакту",
+    "url": "https://www.gottman.com/blog/what-is-asmr/",
+    "category": "Отношения",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-031",
+    "name": "Project Gutenberg · Джейн Остин, «Гордость и предубеждение»",
+    "url": "https://www.gutenberg.org/ebooks/1342",
+    "category": "Отношения",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-032",
+    "name": "OpenStax · Астрономия, шкала расстояний",
+    "url": "https://openstax.org/books/astronomy-2e/pages/19-key-terms",
+    "category": "Космос",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-033",
+    "name": "OpenStax · Астрономия, параллакс",
+    "url": "https://openstax.org/books/astronomy-2e/pages/2-key-terms",
+    "category": "Космос",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-034",
+    "name": "OpenStax · Астрономия, излучение и спектры",
+    "url": "https://openstax.org/books/astronomy-2e/pages/5-key-terms",
+    "category": "Космос",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-035",
+    "name": "NASA · Как телескоп видит прошлое",
+    "url": "https://science.nasa.gov/mission/webb/science-overview/science-explainers/how-does-webb-see-back-in-time/",
+    "category": "Космос",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-036",
+    "name": "NASA · Вращение Луны",
+    "url": "https://science.nasa.gov/moon/facts/",
+    "category": "Космос",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-037",
+    "name": "NASA · Venus Facts",
+    "url": "https://science.nasa.gov/venus/venus-facts/",
+    "category": "Космос",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-038",
+    "name": "OpenStax · Биология, экология сообществ",
+    "url": "https://openstax.org/books/biology-2e/pages/45-key-terms",
+    "category": "Биология и природа",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-039",
+    "name": "NOAA · Приливы",
+    "url": "https://www.noaa.gov/education/resource-collections/ocean-coasts/tides",
+    "category": "Биология и природа",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-040",
+    "name": "NOAA · Marine creatures",
+    "url": "https://www.noaa.gov/stories/love-is-in-air-and-sea-5-facts-about-affections-of-marine-creatures",
+    "category": "Биология и природа",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-041",
+    "name": "The Met · How Prints Look",
+    "url": "https://resources.metmuseum.org/resources/metpublications/pdf/How_Prints_Look.pdf",
+    "category": "Искусство и культура",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-042",
+    "name": "Льюис Кэрролл · Алиса в Стране чудес, глава II",
+    "url": "https://www.gutenberg.org/cache/epub/11/pg11-images.html",
+    "category": "Искусство и культура",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-043",
+    "name": "Project Gutenberg · Уильям Шекспир, «Гамлет», акт I, сцена 5",
+    "url": "https://www.gutenberg.org/ebooks/1524",
+    "category": "Искусство и культура",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-044",
+    "name": "Библиотека Конгресса · Фоноавтограммы Скотта",
+    "url": "https://www.loc.gov/static/programs/national-recording-preservation-board/documents/phonautograms.pdf",
+    "category": "Искусство и культура",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-045",
+    "name": "The Met · Материалы и техники печати",
+    "url": "https://www.metmuseum.org/about-the-met/collection-areas/drawings-and-prints/materials-and-techniques/printmaking",
+    "category": "Искусство и культура",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-046",
+    "name": "The Met · Ян Вермеер",
+    "url": "https://www.metmuseum.org/essays/johannes-vermeer-1632-1675",
+    "category": "Искусство и культура",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-047",
+    "name": "The Met · Материалы и техники печати",
+    "url": "https://www.metmuseum.org/perspectives/materials-and-techniques-printmaking-lithograph",
+    "category": "Искусство и культура",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-048",
+    "name": "The Met · Материалы и техники печати",
+    "url": "https://www.metmuseum.org/perspectives/materials-and-techniques-printmaking-screenprint",
+    "category": "Искусство и культура",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-049",
+    "name": "The Met · Материалы и техники печати",
+    "url": "https://www.metmuseum.org/perspectives/materials-and-techniques-printmaking-woodcut",
+    "category": "Искусство и культура",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-050",
+    "name": "British Library · Рукопись Add MS 15299",
+    "url": "https://searcharchives.bl.uk/catalog/032-003367292",
+    "category": "Книги",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-051",
+    "name": "Folger Shakespeare Library · Первое фолио",
+    "url": "https://www.folger.edu/explore/shakespeare-in-print/first-folio/",
+    "category": "Книги",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-052",
+    "name": "Project Gutenberg · Льюис Кэрролл, «Зазеркалье»",
+    "url": "https://www.gutenberg.org/cache/epub/12/pg12-images.html",
+    "category": "Книги",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-053",
+    "name": "Project Gutenberg · Басни Эзопа",
+    "url": "https://www.gutenberg.org/cache/epub/53103/pg53103-images.html",
+    "category": "Книги",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-054",
+    "name": "Project Gutenberg · Никколо Макиавелли, «Государь», глава XV",
+    "url": "https://www.gutenberg.org/ebooks/1232",
+    "category": "Книги",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-055",
+    "name": "Project Gutenberg · Герман Мелвилл, «Моби Дик, или Белый кит»",
+    "url": "https://www.gutenberg.org/ebooks/2701",
+    "category": "Книги",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-056",
+    "name": "Project Gutenberg · Джонатан Свифт, «Путешествия Гулливера»",
+    "url": "https://www.gutenberg.org/ebooks/829",
+    "category": "Книги",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-057",
+    "name": "Project Gutenberg · Мэри Шелли, «Франкенштейн, или Современный Прометей»",
+    "url": "https://www.gutenberg.org/ebooks/84",
+    "category": "Книги",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-058",
+    "name": "Project Gutenberg · Мигель де Сервантес, «Дон Кихот»",
+    "url": "https://www.gutenberg.org/ebooks/996",
+    "category": "Книги",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-059",
+    "name": "Адам Смит · Богатство народов, книга I",
+    "url": "https://www.gutenberg.org/files/3300/3300-h/3300-h.htm",
+    "category": "Книги",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-060",
+    "name": "Библиотека Конгресса · Обращение с фотографиями",
+    "url": "https://guides.loc.gov/preserving-photographs/handling",
+    "category": "Практические знания",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-061",
+    "name": "OpenStax · Статистика, описание данных",
+    "url": "https://openstax.org/books/introductory-statistics-2e/pages/2-key-terms",
+    "category": "Практические знания",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-062",
+    "name": "Project Gutenberg · Артур Конан Дойл, «Приключения Шерлока Холмса»",
+    "url": "https://www.gutenberg.org/ebooks/1661",
+    "category": "Практические знания",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-063",
+    "name": "USGS · Назначение картографических проекций",
+    "url": "https://www.usgs.gov/faqs/how-are-different-map-projections-used",
+    "category": "Практические знания",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-064",
+    "name": "MathWorld · Лента Мёбиуса",
+    "url": "https://mathworld.wolfram.com/MoebiusStrip.html",
+    "category": "Удивительные факты",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-065",
+    "name": "NIST · Тройная точка воды",
+    "url": "https://nvlpubs.nist.gov/nistpubs/ir/2024/NIST.IR.8533.pdf",
+    "category": "Удивительные факты",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-066",
+    "name": "NASA · Геометрия затмений",
+    "url": "https://science.nasa.gov/eclipses/geometry/",
+    "category": "Удивительные факты",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-067",
+    "name": "MathWorld · Задача Монти Холла",
+    "url": "https://mathworld.wolfram.com/MontyHallProblem.html",
+    "category": "Логика и парадоксы",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-068",
+    "name": "MathWorld · Парадокс Симпсона",
+    "url": "https://mathworld.wolfram.com/SimpsonsParadox.html",
+    "category": "Логика и парадоксы",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-069",
+    "name": "OpenStax · Введение в философию, аргументы",
+    "url": "https://openstax.org/books/introduction-philosophy/pages/5-key-terms",
+    "category": "Логика и парадоксы",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  },
+  {
+    "id": "used-070",
+    "name": "OpenStax · Introductory Statistics",
+    "url": "https://openstax.org/books/introductory-statistics-2e/pages/3-1-terminology",
+    "category": "Логика и парадоксы",
+    "enabled": false,
+    "kind": "reference",
+    "params": {
+      "limit": 5,
+      "minReadingSeconds": 0,
+      "maxReadingSeconds": 40,
+      "includeTags": [],
+      "excludeTags": [],
+      "maxAgeDays": 0,
+      "order": "newest",
+      "cooldownMinutes": 15
+    }
+  }
+]

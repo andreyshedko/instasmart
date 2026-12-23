@@ -133,6 +133,17 @@ describe("Параметры источников", () => {
     }, now);
     expect(excludes.map((c) => c.id)).toEqual([]);
   });
+  it("по умолчанию содержит справочные URL из существующих карточек", async () => {
+    const seeded = readFeedSources();
+    expect(seeded.length).toBeGreaterThanOrEqual(68);
+    expect(new Set(seeded.map((item) => item.category)).size).toBe(16);
+    expect(seeded.every((item) => item.kind === "reference" && !item.enabled)).toBe(true);
+    const blocked = await loadMoreCards({ force: true });
+    expect(blocked.sourcesChecked).toBe(0);
+    await expect(checkAndCacheSource(seeded[0])).rejects.toThrow(/справочный/);
+    saveFeedSources([]);
+    expect(readFeedSources()).toEqual([]);
+  });
   it("нормализует настройки источника", () => {
     const normalized = normalizeFeedSource({
       id: "x",
