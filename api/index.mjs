@@ -35,7 +35,9 @@ export default async function handler(req, res) {
       res.end(
         JSON.stringify({
           error: "Ошибка инициализации сервера",
-          detail: error instanceof Error ? error.message : String(error),
+          ...(process.env.DEBUG_API === "true"
+            ? { detail: error instanceof Error ? error.message : String(error) }
+            : {}),
         }),
       );
     }
