@@ -25,11 +25,13 @@ import {
   CARD_TYPES,
   CATEGORIES,
   toRawCard,
+  type CardImage,
   type CardType,
   type RawContentCard,
   type VerificationStatus,
 } from "./content";
 import { sanitizeRawCard, type KnownCard } from "./ingest";
+import { localIllustration } from "./illustration";
 import { isDuplicateCard } from "./moderation";
 import {
   clearFeedCache,
@@ -140,6 +142,12 @@ interface CardForm {
   relatedCardIds: string;
   options: string;
   correct: string;
+  imageUrl: string;
+  imageAlt: string;
+  imageAuthor: string;
+  imageLicense: string;
+  imageSourceUrl: string;
+  imageKind: string;
 }
 
 function toForm(raw: RawContentCard): CardForm {
@@ -163,6 +171,12 @@ function toForm(raw: RawContentCard): CardForm {
     relatedCardIds: raw.relatedCardIds.join(", "),
     options: (raw.options ?? []).join("\n"),
     correct: String(raw.correct ?? 0),
+    imageUrl: raw.image?.url ?? "",
+    imageAlt: raw.image?.alt ?? "",
+    imageAuthor: raw.image?.author ?? "",
+    imageLicense: raw.image?.license ?? "",
+    imageSourceUrl: raw.image?.sourceUrl ?? "",
+    imageKind: raw.image?.kind ?? "stock",
   };
 }
 
@@ -187,6 +201,12 @@ function emptyForm(category: string): CardForm {
     relatedCardIds: "",
     options: "Вариант 1\nВариант 2",
     correct: "0",
+    imageUrl: "",
+    imageAlt: "",
+    imageAuthor: "",
+    imageLicense: "",
+    imageSourceUrl: "",
+    imageKind: "stock",
   };
 }
 
@@ -221,6 +241,18 @@ function formToRaw(form: CardForm): Record<string, unknown> {
       .map((item) => item.trim())
       .filter(Boolean);
     raw.correct = Number(form.correct);
+  }
+  if (form.imageUrl.trim()) {
+    raw.image = {
+      url: form.imageUrl.trim(),
+      alt: form.imageAlt.trim() || form.title.trim(),
+      ...(form.imageAuthor.trim() ? { author: form.imageAuthor.trim() } : {}),
+      ...(form.imageLicense.trim() ? { license: form.imageLicense.trim() } : {}),
+      ...(form.imageSourceUrl.trim() ? { sourceUrl: form.imageSourceUrl.trim() } : {}),
+      ...(["original", "stock", "ai"].includes(form.imageKind)
+        ? { kind: form.imageKind }
+        : {}),
+    };
   }
   return raw;
 }
@@ -261,6 +293,7 @@ export default function AdminApp() {
   const [categoryFilter, setCategoryFilter] = useState("");
   const [cardForm, setCardForm] = useState<CardForm | null>(null);
   const [cardError, setCardError] = useState("");
+  const [busyIllustration, setBusyIllustration] = useState(false);
   const [sourceForm, setSourceForm] = useState<FeedSource | null>(null);
   const [sourceError, setSourceError] = useState("");
   const [busySource, setBusySource] = useState("");
@@ -342,7 +375,60 @@ export default function AdminApp() {
   const enabledSources = sources.filter((source) => source.enabled).length;
   const sourceCategories = new Set(sources.map((source) => source.category)).size;
 
-  function saveCard(event: FormEvent) {
+  async function resolveIllustration(form: CardForm): Promise<CardImage> {
+    if (serverEnabled()) {
+      try {
+        const result = await api.adminIllustration({
+          title: form.title,
+          category: form.category,
+          content: form.content,
+          color: form.color,
+          legend: form.legend,
+        });
+        return result.image;
+      } catch {
+        /* fall back to local SVG */
+      }
+    }
+    return localIllustration({
+      id: form.id || "new",
+      title: form.title || "Любопытно",
+      category: form.category,
+      color: form.color,
+      legend: form.legend,
+    });
+  }
+  function applyImageToForm(image: CardImage) {
+    setCardForm((form) =>
+      form
+        ? {
+            ...form,
+            imageUrl: image.url,
+            imageAlt: image.alt,
+            imageAuthor: image.author ?? "",
+            imageLicense: image.license ?? "",
+            imageSourceUrl: image.sourceUrl ?? "",
+            imageKind: image.kind ?? "original",
+          }
+        : form,
+    );
+  }
+  async function pickIllustration() {
+    if (!cardForm) return;
+    setBusyIllustration(true);
+    setCardError("");
+    try {
+      const image = await resolveIllustration(cardForm);
+      applyImageToForm(image);
+    } catch (error) {
+      setCardError(
+        error instanceof Error ? error.message : "Не удалось подобрать иллюстрацию",
+      );
+    } finally {
+      setBusyIllustration(false);
+    }
+  }
+  async function saveCard(event: FormEvent) {
     event.preventDefault();
     if (!cardForm) return;
     try {
@@ -350,7 +436,13 @@ export default function AdminApp() {
         id: card.id,
         category: card.category,
       }));
-      const rawForSave = formToRaw(cardForm);
+      let rawForSave = formToRaw(cardForm);
+      const isExisting = rows.some((row) => row.raw.id === cardForm.id.trim());
+      if (!isExisting && !cardForm.imageUrl.trim()) {
+        setBusyIllustration(true);
+        const image = await resolveIllustration(cardForm);
+        rawForSave = { ...rawForSave, image };
+      }
       const clean = sanitizeRawCard(rawForSave, known, {
         allowDraft: true,
       });
@@ -364,6 +456,8 @@ export default function AdminApp() {
       notify("Карточка сохранена");
     } catch (error) {
       setCardError(error instanceof Error ? error.message : "Не удалось сохранить карточку");
+    } finally {
+      setBusyIllustration(false);
     }
   }
 
@@ -747,8 +841,61 @@ export default function AdminApp() {
                   </>
                 )}
               </div>
+              <fieldset className="admin-image-fields">
+                <legend>Иллюстрация</legend>
+                <div className="admin-form-actions">
+                  <button
+                    type="button"
+                    className="admin-ghost"
+                    disabled={busyIllustration || !cardForm.title.trim()}
+                    onClick={() => void pickIllustration()}
+                  >
+                    {busyIllustration ? "Подбираем…" : "Подобрать иллюстрацию"}
+                  </button>
+                  <span className="admin-muted">
+                    Сначала рекомендуемые источники (Openverse: CC0 / Public Domain / CC BY), затем DeepSeek SVG, иначе локальная оригинальная SVG.
+                  </span>
+                </div>
+                {cardForm.imageUrl && (
+                  <img
+                    className="admin-image-preview"
+                    src={cardForm.imageUrl}
+                    alt={cardForm.imageAlt || "Превью иллюстрации"}
+                  />
+                )}
+                <div className="admin-grid">
+                  <label className="admin-wide">
+                    <span>URL иллюстрации</span>
+                    <input value={cardForm.imageUrl} onChange={(event) => setCardForm({ ...cardForm, imageUrl: event.target.value })} />
+                  </label>
+                  <label>
+                    <span>Alt-текст</span>
+                    <input value={cardForm.imageAlt} onChange={(event) => setCardForm({ ...cardForm, imageAlt: event.target.value })} />
+                  </label>
+                  <label>
+                    <span>Автор иллюстрации</span>
+                    <input value={cardForm.imageAuthor} onChange={(event) => setCardForm({ ...cardForm, imageAuthor: event.target.value })} />
+                  </label>
+                  <label>
+                    <span>Лицензия</span>
+                    <input value={cardForm.imageLicense} onChange={(event) => setCardForm({ ...cardForm, imageLicense: event.target.value })} />
+                  </label>
+                  <label>
+                    <span>Ссылка на источник иллюстрации</span>
+                    <input value={cardForm.imageSourceUrl} onChange={(event) => setCardForm({ ...cardForm, imageSourceUrl: event.target.value })} />
+                  </label>
+                  <label>
+                    <span>Тип иллюстрации</span>
+                    <select value={cardForm.imageKind} onChange={(event) => setCardForm({ ...cardForm, imageKind: event.target.value })}>
+                      <option value="stock">Сток / открытый источник</option>
+                      <option value="ai">Сгенерирована DeepSeek</option>
+                      <option value="original">Оригинальная редакционная</option>
+                    </select>
+                  </label>
+                </div>
+              </fieldset>
               <div className="admin-form-actions">
-                <button type="submit" className="admin-primary">Сохранить карточку</button>
+                <button type="submit" className="admin-primary" disabled={busyIllustration}>Сохранить карточку</button>
                 <button type="button" className="admin-ghost" onClick={() => setCardForm(null)}>Отмена</button>
                 {rows.some((row) => row.raw.id === cardForm.id) && (
                   <button

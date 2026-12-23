@@ -1,4 +1,4 @@
-import type { RawContentCard } from "./content";
+import type { CardImage, RawContentCard } from "./content";
 import type { FeedSource } from "./feed";
 
 const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
@@ -158,6 +158,17 @@ export const api = {
     apiRequest<{ ok: boolean }>("/api/push/subscribe", {
       method: "POST",
       body: { subscription },
+    }),
+  adminIllustration: (card: {
+    title: string;
+    category: string;
+    content?: string;
+    color?: string;
+    legend?: string;
+  }) =>
+    apiRequest<{ image: CardImage }>("/api/admin/illustration", {
+      method: "POST",
+      body: card,
     }),
   adminStats: () =>
     apiRequest<{

@@ -32,7 +32,27 @@ self.addEventListener('activate', event=>{
 })
 self.addEventListener('fetch',event=>{
   const request=event.request
-  if(request.method!=='GET'||new URL(request.url).origin!==location.origin)return
+  const url=new URL(request.url)
+  if(request.method!=='GET')return
+  if(url.origin!==location.origin){
+    if(request.destination==='image'&&url.protocol==='https:'){
+      event.respondWith((async()=>{
+        const cache=await caches.open(cacheName)
+        const hit=await cache.match(request,{ignoreVary:true})
+        if(hit)return hit
+        try{
+          const response=await fetch(request)
+          if(response&&(response.ok||response.type==='opaque'))await cache.put(request,response.clone())
+          return response
+        }catch(error){
+          const fallback=await cache.match(request,{ignoreVary:true})
+          if(fallback)return fallback
+          throw error
+        }
+      })())
+    }
+    return
+  }
   event.respondWith((async()=>{
     const cache=await caches.open(cacheName)
     if(request.mode!=='navigate'){

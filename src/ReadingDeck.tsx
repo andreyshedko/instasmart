@@ -198,7 +198,19 @@ function Publication({
           {card.estimatedReadingSeconds} сек
         </span>
       </div>
-      <div className="cover-art"><Illustration card={card} /></div>
+      <div className={"cover-art" + (card.image?.url ? " has-image" : "")}>
+        {card.image?.url ? (
+          <img
+            className="card-image"
+            src={card.image.url}
+            alt={card.image.alt}
+            loading="lazy"
+            decoding="async"
+          />
+        ) : (
+          <Illustration card={card} />
+        )}
+      </div>
       <div className="publication-tools" onDoubleClick={e => e.stopPropagation()}>
         <button aria-label="Нравится" title="Нравится" aria-pressed={liked} onClick={() => act("card_liked", card.id)}>
           <Heart fill={liked ? "currentColor" : "none"} />

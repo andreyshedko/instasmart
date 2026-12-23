@@ -89,6 +89,27 @@ export function validateCard(input, knownCards) {
     related = same.length ? same : any;
   }
   if (!related.length) throw Error("Нужна связанная карточка");
+  let image;
+  if (input.image && typeof input.image === "object" && !Array.isArray(input.image)) {
+    const imageUrl = text(input.image.url);
+    if (
+      imageUrl &&
+      (imageUrl.startsWith("https://") ||
+        imageUrl.startsWith("http://localhost") ||
+        imageUrl.startsWith("data:image/svg+xml"))
+    ) {
+      if (imageUrl.length > 300000) throw Error("Слишком большая иллюстрация");
+      const kind = text(input.image.kind);
+      image = {
+        url: imageUrl,
+        alt: text(input.image.alt) || title,
+        ...(text(input.image.author) ? { author: text(input.image.author) } : {}),
+        ...(text(input.image.license) ? { license: text(input.image.license) } : {}),
+        ...(text(input.image.sourceUrl) ? { sourceUrl: text(input.image.sourceUrl) } : {}),
+        ...(kind ? { kind } : {}),
+      };
+    }
+  }
   let options;
   let correct;
   if (type === "quiz") {
@@ -118,6 +139,7 @@ export function validateCard(input, knownCards) {
     ...(text(input.bookTitle) ? { bookTitle: text(input.bookTitle) } : {}),
     ...(text(input.legend) ? { legend: text(input.legend) } : {}),
     ...(text(input.publishedAt) ? { publishedAt: text(input.publishedAt) } : {}),
+    ...(image ? { image } : {}),
     ...(options ? { options, correct } : {}),
   };
 }

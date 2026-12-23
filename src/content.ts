@@ -24,6 +24,7 @@ export interface CardImage {
   author?: string;
   license?: string;
   sourceUrl?: string;
+  kind?: "original" | "stock" | "ai";
 }
 
 export interface ContentQuiz {
@@ -149,6 +150,7 @@ export function toRawCard(card: ContentCard): RawContentCard {
     ...(card.legend ? { legend: card.legend } : {}),
     verificationStatus: card.verificationStatus,
     relatedCardIds: [...card.relatedCardIds],
+    ...(card.image?.url ? { image: { ...card.image } } : {}),
     ...(card.publishedAt ? { publishedAt: card.publishedAt } : {}),
     ...(card.quiz
       ? {
@@ -195,10 +197,11 @@ export function normalizeCard(raw: RawContentCard): ContentCard {
     content: raw.content,
     extendedContent: raw.detail,
     image: raw.image ?? {
-      url: `/share/${raw.id}-1350.png`,
+      url: "",
       alt: `Карточка «${raw.title}»`,
       author: "Редакция «Любопытно»",
       license: "Оригинальная визуальная композиция проекта",
+      kind: "original",
     },
     ...(raw.author ? { author: raw.author } : {}),
     ...(raw.bookTitle ? { bookTitle: raw.bookTitle } : {}),

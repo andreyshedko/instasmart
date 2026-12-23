@@ -8,6 +8,41 @@ let server;
 let base;
 let adminToken;
 let userToken;
+let illustrationMode = "openverse";
+const illustrationFetch = async (url) => {
+  const target = String(url);
+  if (target.includes("api.openverse.org")) {
+    if (illustrationMode === "none" || (illustrationMode === "by" && target.includes("cc0")))
+      return Response.json({ results: [] });
+    return Response.json({
+      results: [
+        {
+          url: "https://images.example.org/space-photo.jpg",
+          title: "Space nebula photo",
+          creator: "Test Photographer",
+          license: illustrationMode === "by" ? "by" : "cc0",
+          license_version: "4.0",
+          width: 1200,
+          height: 800,
+          foreign_landing_url: "https://example.org/photo",
+        },
+      ],
+    });
+  }
+  if (target.includes("api.deepseek.com")) {
+    return Response.json({
+      choices: [
+        {
+          message: {
+            content:
+              '<svg viewBox="0 0 480 300"><script>alert(1)</script><circle cx="200" cy="150" r="80" fill="#ffb28b"/></svg>',
+          },
+        },
+      ],
+    });
+  }
+  throw Error("Неожиданный запрос: " + target);
+};
 
 async function api(path, options = {}) {
   const headers = { Accept: "application/json", ...(options.headers ?? {}) };
@@ -53,7 +88,7 @@ before(async () => {
     }
     return new Response("not found", { status: 404 });
   };
-  const app = createApp({ pool, vapid, githubFetch });
+  const app = createApp({ pool, vapid, githubFetch, illustrationFetch });
   await new Promise((resolve) => {
     server = app.listen(0, "127.0.0.1", resolve);
   });
@@ -313,6 +348,51 @@ test("вход в админку через GitHub OAuth с allowlist", async ()
   );
   assert.equal(existingUser.rows.length, 1);
   await pool.query("DELETE FROM oauth_states");
+});
+
+test("подбор иллюстрации: открытый источник, затем DeepSeek, затем локальная SVG", async () => {
+  const forbidden = await api("/api/admin/illustration", {
+    method: "POST",
+    token: userToken,
+    body: { title: "Тест", category: "Космос" },
+  });
+  assert.equal(forbidden.status, 403);
+
+  illustrationMode = "openverse";
+  process.env.DEEPSEEK_API_KEY = "test-deepseek-key";
+  const stock = await api("/api/admin/illustration", {
+    method: "POST",
+    token: adminToken,
+    body: { title: "Небо", category: "Космос", color: "blue" },
+  });
+  assert.equal(stock.status, 200);
+  assert.equal(stock.data.image.kind, "stock");
+  assert.equal(stock.data.image.author, "Test Photographer");
+  assert.equal(stock.data.image.license, "CC0");
+  assert.equal(stock.data.image.sourceUrl, "https://example.org/photo");
+
+  illustrationMode = "none";
+  const ai = await api("/api/admin/illustration", {
+    method: "POST",
+    token: adminToken,
+    body: { title: "Небо", category: "Космос" },
+  });
+  assert.equal(ai.status, 200);
+  assert.equal(ai.data.image.kind, "ai");
+  assert.equal(ai.data.image.author, "DeepSeek");
+  assert.match(ai.data.image.url, /^data:image\/svg\+xml/);
+  assert.ok(!/<script/i.test(decodeURIComponent(ai.data.image.url)));
+
+  delete process.env.DEEPSEEK_API_KEY;
+  const local = await api("/api/admin/illustration", {
+    method: "POST",
+    token: adminToken,
+    body: { title: "Небо", category: "Космос" },
+  });
+  assert.equal(local.status, 200);
+  assert.equal(local.data.image.kind, "original");
+  assert.equal(local.data.image.author, "Редакция «Любопытно»");
+  assert.match(local.data.image.url, /^data:image\/svg\+xml/);
 });
 
 test("ошибки клиентов, push-подписка и мониторинг", async () => {

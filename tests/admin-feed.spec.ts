@@ -30,6 +30,8 @@ test("админка: карточку можно создать, отредак
   await form.getByLabel("Название источника").fill("Локальная редакция");
   await form.getByLabel("URL источника (https)").fill("https://example.org/admin");
   await form.getByLabel(/Теги/).fill("тест, админка");
+  await form.getByRole("button", { name: "Подобрать иллюстрацию" }).click();
+  await expect(form.locator(".admin-image-preview")).toBeVisible();
   await form.getByRole("button", { name: "Сохранить карточку" }).click();
   await expect(page.locator(".admin-toast")).toContainText("Карточка сохранена");
   await expect(page.locator(".admin-row").filter({ hasText: "Тестовая карточка из локальной админки" })).toBeVisible();
@@ -38,6 +40,9 @@ test("админка: карточку можно создать, отредак
   await expect(page.locator("[data-current=true] h1")).toContainText(
     "Тестовая карточка из локальной админки",
   );
+  const illustration = page.locator("[data-current=true] img.card-image");
+  await expect(illustration).toBeVisible();
+  expect(await illustration.getAttribute("src")).toMatch(/^data:image\/svg\+xml/);
   await page.getByRole("button", { name: "Поделиться", exact: true }).first().click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("button", { name: "Сохранить картинку" })).toBeVisible();
@@ -225,6 +230,9 @@ test("при исчерпании ленты карточка автоматич
     .toBe(1);
   await page.getByRole("navigation").getByRole("button", { name: "Лента" }).click();
   await expect(page.locator("[data-current=true] h1")).toBeVisible();
+  await expect(page.locator(".viewport .snap-panel:nth-child(3) h1")).toContainText(
+    "Автоматически подгруженная карточка",
+  );
   await page.keyboard.press("ArrowDown");
   await expect(page.locator("[data-current=true] h1")).toContainText(
     "Автоматически подгруженная карточка",

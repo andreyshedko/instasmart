@@ -18,6 +18,7 @@ import {
 } from "./auth.mjs";
 import { CATEGORIES, normalizeSource, validateCard } from "./validate.mjs";
 import { renderSharePng } from "./share.mjs";
+import { findIllustration } from "./illustration.mjs";
 
 const rootDir = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
 const distDir = path.join(rootDir, "dist");
@@ -64,7 +65,7 @@ export async function ensureVapid(pool) {
   return { publicKey, privateKey, subject };
 }
 
-export function createApp({ pool, vapid, githubFetch }) {
+export function createApp({ pool, vapid, githubFetch, illustrationFetch }) {
   const app = express();
   async function sendAppHtml(res, file) {
     try {
@@ -464,6 +465,29 @@ export function createApp({ pool, vapid, githubFetch }) {
         }
       }
       res.json({ sent, failed, total: rows.length });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post("/api/admin/illustration", admin, async (req, res, next) => {
+    try {
+      const body = req.body ?? {};
+      const card = {
+        title: String(body.title ?? "").trim().slice(0, 300),
+        content: String(body.content ?? "").trim().slice(0, 2000),
+        category: String(body.category ?? "").trim().slice(0, 100),
+        color: String(body.color ?? "").trim().slice(0, 30),
+        legend: String(body.legend ?? "").trim().slice(0, 200),
+      };
+      if (!card.title) return res.status(400).json({ error: "Нужен заголовок карточки" });
+      const image = await findIllustration(card, {
+        fetchImpl: illustrationFetch,
+        deepseekKey: process.env.DEEPSEEK_API_KEY,
+        deepseekModel: process.env.DEEPSEEK_MODEL,
+        deepseekUrl: process.env.DEEPSEEK_API_URL,
+      });
+      res.json({ image });
     } catch (error) {
       next(error);
     }

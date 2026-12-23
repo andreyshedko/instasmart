@@ -119,6 +119,30 @@ export function sanitizeRawCard(
       throw Error("Для викторины нужны минимум два варианта и верный индекс");
   }
 
+  let image: RawContentCard["image"];
+  if (isObject(input.image)) {
+    const imageUrl = text(input.image.url);
+    const validUrl =
+      imageUrl.startsWith("https://") ||
+      imageUrl.startsWith("http://localhost") ||
+      imageUrl.startsWith("data:image/svg+xml");
+    if (imageUrl && !validUrl) throw Error("URL иллюстрации должен быть https или SVG data URL");
+    if (imageUrl.length > 300_000) throw Error("Слишком большая иллюстрация");
+    if (imageUrl) {
+      const kind = text(input.image.kind);
+      image = {
+        url: imageUrl,
+        alt: text(input.image.alt) || title,
+        ...(text(input.image.author) ? { author: text(input.image.author) } : {}),
+        ...(text(input.image.license) ? { license: text(input.image.license) } : {}),
+        ...(text(input.image.sourceUrl) ? { sourceUrl: text(input.image.sourceUrl) } : {}),
+        ...(["original", "stock", "ai"].includes(kind)
+          ? { kind: kind as "original" | "stock" | "ai" }
+          : {}),
+      };
+    }
+  }
+
   const sanitized: RawContentCard = {
     id,
     type: type as CardType,
@@ -139,6 +163,7 @@ export function sanitizeRawCard(
     ...(text(input.publishedAt) ? { publishedAt: text(input.publishedAt) } : {}),
     ...(text(input.createdAt) ? { createdAt: text(input.createdAt) } : {}),
     ...(text(input.updatedAt) ? { updatedAt: text(input.updatedAt) } : {}),
+    ...(image ? { image } : {}),
     ...(optionsList ? { options: optionsList, correct } : {}),
   };
   return sanitized;

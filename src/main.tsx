@@ -215,15 +215,14 @@ function App() {
   ).length;
   useEffect(() => {
     if (!s.ready || feedState !== "idle" || unseenCount > 2) return;
-    if (!readFeedSources().some((source) => source.enabled)) return;
-    let cancelled = false;
+    if (!readFeedSources().some((source) => source.enabled && source.kind !== "reference"))
+      return;
     setFeedState("loading");
     void loadMoreCards({
       preferred: useStore.getState().preferred,
       category: mode === "По темам" && filter ? filter : undefined,
     })
       .then((result) => {
-        if (cancelled) return;
         if (result.added > 0) {
           setFeedVersion((value) => value + 1);
           setFeedState("idle");
@@ -232,11 +231,8 @@ function App() {
         }
       })
       .catch(() => {
-        if (!cancelled) setFeedState("offline");
+        setFeedState("offline");
       });
-    return () => {
-      cancelled = true;
-    };
   }, [s.ready, unseenCount, feedState, feedVersion, mode, filter]);
   useEffect(() => {
     const online = () => setFeedState("idle");
@@ -800,6 +796,18 @@ function App() {
                   {active.image && (
                     <p className="image-credit">
                       Иллюстрация: {active.image.author} · {active.image.license}
+                      {active.image.sourceUrl && (
+                        <>
+                          {" · "}
+                          <a
+                            href={active.image.sourceUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            источник
+                          </a>
+                        </>
+                      )}
                     </p>
                   )}
                   <button
