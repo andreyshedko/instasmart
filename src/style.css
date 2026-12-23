@@ -264,6 +264,12 @@ main:has(.reading-layout) > header { flex:none; height:68px; }
   100% { transform: translate(-50%, -50%) scale(1.5); opacity: 0; }
 }
 .image-credit { font-size: .8rem !important; opacity: .8; }
+.retention-title { margin: 14px 0 6px !important; font-weight: 600; color: var(--ink) !important; }
+.retention-list { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
+.retention-list li { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px 14px; padding: 8px 10px; border-radius: 9px; background: var(--surface); color: var(--surface-ink); font-size: .88rem; line-height: 1.35; }
+.retention-list small { color: var(--caption); }
+.retention-list strong { font-weight: 600; }
+.retention-hint { font-size: .82rem !important; line-height: 1.45; }
 input, select, textarea { font-family: inherit; }
 .today h2, .review-prompt h3 { font-family: 'Literata Variable', Georgia, serif; }
 @media(prefers-reduced-motion:reduce) {

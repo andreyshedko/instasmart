@@ -60,7 +60,7 @@ export function readingStats(
         categories.set(category, (categories.get(category) ?? 0) + 1);
     }
   }
-  const first = Math.min(...days);
+  const first = days.size ? Math.min(...days) : null;
   return {
     views,
     reads,
@@ -75,9 +75,14 @@ export function readingStats(
     averageSessionSeconds: endedSessions
       ? Math.round(sessionSeconds / endedSessions)
       : null,
-    retention: [1, 7, 30].map((offset) => ({
-      offset,
-      value: today < first + offset ? null : days.has(first + offset),
-    })),
+    retention: [1, 7, 30].map((offset) => {
+      const day = first === null ? null : first + offset;
+      return {
+        offset,
+        day,
+        ready: day !== null && today >= day,
+        value: day === null || today < day ? null : days.has(day),
+      };
+    }),
   };
 }

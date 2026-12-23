@@ -24,6 +24,21 @@ test("сохранение и тема синхронизируются межд
   await expect(second.locator("html")).toHaveAttribute("data-theme", "dark");
 });
 
+test("профиль понятно объясняет возвраты D1/D7/D30", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(root);
+  await page.getByRole("navigation").getByRole("button", { name: /Профиль/ }).click();
+  await page.getByText("Статистика этого устройства").click();
+  const details = page.locator(".profile-details");
+  await expect(details).toContainText("Возвращение в приложение после первого запуска");
+  await expect(details).toContainText("На следующий день");
+  await expect(details).toContainText("Через неделю");
+  await expect(details).toContainText("Через месяц");
+  await expect(details).toContainText("проверим");
+  await expect(details).toContainText("Возврат засчитывается");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
 for (const [path, title] of [
   ["/privacy", "Политика конфиденциальности"],
   ["/terms", "Условия использования и источники"],

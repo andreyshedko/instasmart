@@ -2,6 +2,15 @@ import { useMemo } from "react";
 import { readingStats } from "./analytics";
 import { useStore } from "./store";
 
+function formatRetentionDate(day: number) {
+  return new Intl.DateTimeFormat("ru", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(day * 86400000));
+}
+
 export function ProfileStats() {
   const events = useStore((s) => s.events);
   const archivedSeconds = useStore((s) => s.archivedSeconds ?? 0);
@@ -82,18 +91,34 @@ export function ProfileStats() {
           открытий. Доля распространений:{" "}
           {stats.views ? Math.round((stats.shares / stats.views) * 100) : 0}%.
         </p>
-        <p>
-          Возврат после первого запуска:{" "}
-          {stats.retention
-            .map(
-              (r) =>
-                "D" +
-                r.offset +
-                " — " +
-                (r.value === null ? "рано считать" : r.value ? "да" : "нет"),
-            )
-            .join(", ")}
-          .
+        <p className="retention-title">Возвращение в приложение после первого запуска</p>
+        <ul className="retention-list">
+          {stats.retention.map((r) => (
+            <li key={r.offset}>
+              <span>
+                {r.offset === 1
+                  ? "На следующий день"
+                  : r.offset === 7
+                    ? "Через неделю"
+                    : "Через месяц"}
+                <small> (D{r.offset})</small>
+              </span>
+              <strong>
+                {r.value === null
+                  ? r.day === null
+                    ? "пока нет данных"
+                    : "проверим " + formatRetentionDate(r.day)
+                  : r.value
+                    ? "вы вернулись"
+                    : "возврата не было"}
+              </strong>
+            </li>
+          ))}
+        </ul>
+        <p className="retention-hint">
+          Возврат засчитывается, если открыть приложение в этот календарный день.
+          Если дата ещё не наступила, приложение честно пишет, когда сможет
+          проверить возврат.
         </p>
       </details>
     </>

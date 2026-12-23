@@ -58,6 +58,25 @@ it("считает среднюю длительность завершённы�
   expect(readingStats([], now).averageSessionSeconds).toBeNull();
 });
 
+it("показывает дату будущей проверки возврата и готовность метрики", () => {
+  const first = new Date(2026, 0, 10, 12, 0).getTime();
+  const stats = readingStats(
+    [{ at: first, id: "", name: "session_started" }],
+    first,
+  );
+  const d1 = stats.retention[0];
+  expect(d1.ready).toBe(false);
+  expect(d1.value).toBeNull();
+  expect(d1.day).not.toBeNull();
+  const later = readingStats(
+    [{ at: first, id: "", name: "session_started" }],
+    first + 86_400_000,
+  );
+  expect(later.retention[0].ready).toBe(true);
+  expect(later.retention[0].value).toBe(false);
+  expect(readingStats([], first).retention.every((r) => r.day === null)).toBe(true);
+});
+
 it("учитывает секунды чтения, вытесненные при ротации событий", () => {
   const stats = readingStats(
     [{ at: Date.now(), id: "venus", name: "reading_time", seconds: 15 }],
