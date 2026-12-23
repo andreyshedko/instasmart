@@ -10,6 +10,7 @@ import path from "node:path";
 import { createPool, initDb } from "./db.mjs";
 import {
   createSession,
+  createToken,
   hashPassword,
   hashToken,
   optionalAuth,
@@ -68,7 +69,7 @@ export async function ensureVapid(pool) {
   return { publicKey, privateKey, subject };
 }
 
-export function createApp({ pool, vapid }) {
+export function createApp({ pool, vapid, githubFetch }) {
   const app = express();
   async function sendAppHtml(res, file) {
     try {
@@ -95,6 +96,23 @@ export function createApp({ pool, vapid }) {
 
   const auth = requireAuth(pool);
   const admin = requireAuth(pool, "admin");
+  const ghFetch = githubFetch ?? globalThis.fetch.bind(globalThis);
+  function appOrigin(req) {
+    return (process.env.APP_URL || `${req.protocol}://${req.get("host")}`).replace(/\/$/, "");
+  }
+  function githubConfig() {
+    return {
+      clientId: process.env.GITHUB_CLIENT_ID || "",
+      clientSecret: process.env.GITHUB_CLIENT_SECRET || "",
+      allowed: (process.env.ADMIN_GITHUB_LOGINS || process.env.GITHUB_ADMIN_USERS || "")
+        .split(",")
+        .map((login) => login.trim().toLowerCase())
+        .filter(Boolean),
+      authorizeUrl: process.env.GITHUB_AUTHORIZE_URL || "https://github.com/login/oauth/authorize",
+      tokenUrl: process.env.GITHUB_TOKEN_URL || "https://github.com/login/oauth/access_token",
+      apiBase: (process.env.GITHUB_API_BASE || "https://api.github.com").replace(/\/$/, ""),
+    };
+  }
 
   async function mergedCards() {
     const [deletedRows, cardRows] = await Promise.all([
@@ -137,6 +155,140 @@ export function createApp({ pool, vapid }) {
     try {
       const result = await pool.query("SELECT data FROM feed_sources ORDER BY id");
       res.json(result.rows.map((row) => row.data).filter((source) => source.enabled !== false));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.get("/api/auth/github/status", (_req, res) => {
+    const cfg = githubConfig();
+    res.json({
+      enabled: Boolean(cfg.clientId && cfg.clientSecret && cfg.allowed.length),
+    });
+  });
+
+  app.get("/api/auth/github/start", async (req, res, next) => {
+    try {
+      const cfg = githubConfig();
+      if (!cfg.clientId || !cfg.clientSecret)
+        return res.status(503).json({ error: "GitHub OAuth не настроен" });
+      if (!cfg.allowed.length)
+        return res.status(503).json({ error: "Не задан список администраторов ADMIN_GITHUB_LOGINS" });
+      const redirect =
+        typeof req.query.redirect === "string" &&
+        req.query.redirect.startsWith("/") &&
+        !req.query.redirect.startsWith("//")
+          ? req.query.redirect
+          : "/admin";
+      const state = createToken();
+      await pool.query(
+        "INSERT INTO oauth_states (state_hash, provider, redirect, expires_at) VALUES ($1, 'github', $2, now() + interval '10 minutes')",
+        [hashToken(state), redirect],
+      );
+      const redirectUri =
+        process.env.GITHUB_CALLBACK_URL || appOrigin(req) + "/api/auth/github/callback";
+      const url = new URL(cfg.authorizeUrl);
+      url.searchParams.set("client_id", cfg.clientId);
+      url.searchParams.set("redirect_uri", redirectUri);
+      url.searchParams.set("scope", "read:user user:email");
+      url.searchParams.set("state", state);
+      res.redirect(url.toString());
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.get("/api/auth/github/callback", async (req, res, next) => {
+    try {
+      const cfg = githubConfig();
+      const code = typeof req.query.code === "string" ? req.query.code : "";
+      const state = typeof req.query.state === "string" ? req.query.state : "";
+      if (!code || !state) return res.redirect("/admin?github=error");
+      const stateResult = await pool.query(
+        "SELECT redirect FROM oauth_states WHERE state_hash = $1 AND provider = 'github' AND expires_at > now()",
+        [hashToken(state)],
+      );
+      if (!stateResult.rows.length) return res.redirect("/admin?github=error");
+      const redirectTo = stateResult.rows[0].redirect;
+      await pool.query("DELETE FROM oauth_states WHERE state_hash = $1", [hashToken(state)]);
+      const redirectUri =
+        process.env.GITHUB_CALLBACK_URL || appOrigin(req) + "/api/auth/github/callback";
+      const tokenResponse = await ghFetch(cfg.tokenUrl, {
+        method: "POST",
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify({
+          client_id: cfg.clientId,
+          client_secret: cfg.clientSecret,
+          code,
+          redirect_uri: redirectUri,
+        }),
+      });
+      if (!tokenResponse.ok) return res.redirect("/admin?github=error");
+      const tokenData = await tokenResponse.json();
+      if (!tokenData.access_token) return res.redirect("/admin?github=error");
+      const headers = {
+        Authorization: "Bearer " + tokenData.access_token,
+        Accept: "application/vnd.github+json",
+        "User-Agent": "lyubopytno",
+      };
+      const userResponse = await ghFetch(cfg.apiBase + "/user", { headers });
+      if (!userResponse.ok) return res.redirect("/admin?github=error");
+      const ghUser = await userResponse.json();
+      const login = String(ghUser.login || "").toLowerCase();
+      if (!login || !cfg.allowed.includes(login))
+        return res.redirect("/admin?github=denied");
+      let email =
+        typeof ghUser.email === "string" && ghUser.email
+          ? ghUser.email.toLowerCase()
+          : "";
+      if (!email) {
+        try {
+          const emailsResponse = await ghFetch(cfg.apiBase + "/user/emails", { headers });
+          if (emailsResponse.ok) {
+            const emails = await emailsResponse.json();
+            if (Array.isArray(emails)) {
+              const primary =
+                emails.find((item) => item.primary && item.verified) ??
+                emails.find((item) => item.verified);
+              if (primary?.email) email = String(primary.email).toLowerCase();
+            }
+          }
+        } catch {
+          /* fallback to noreply email */
+        }
+      }
+      if (!email) email = login + "@users.noreply.github.com";
+      let user = (
+        await pool.query("SELECT id, email, role FROM users WHERE github_id = $1", [
+          ghUser.id,
+        ])
+      ).rows[0];
+      if (!user) {
+        const byEmail = await pool.query("SELECT id, email, role FROM users WHERE email = $1", [
+          email,
+        ]);
+        if (byEmail.rows.length) {
+          user = byEmail.rows[0];
+          await pool.query(
+            "UPDATE users SET github_id = $1, github_login = $2, role = 'admin' WHERE id = $3",
+            [ghUser.id, login, user.id],
+          );
+        } else {
+          const created = await pool.query(
+            "INSERT INTO users (email, password_hash, role, github_id, github_login) VALUES ($1, $2, 'admin', $3, $4) RETURNING id, email, role",
+            [email, hashPassword(createToken()), ghUser.id, login],
+          );
+          user = created.rows[0];
+        }
+      } else {
+        await pool.query(
+          "UPDATE users SET github_login = $1, role = 'admin' WHERE id = $2",
+          [login, user.id],
+        );
+      }
+      const session = await createSession(pool, user.id);
+      const separator = redirectTo.includes("#") ? "&" : "#";
+      res.redirect(redirectTo + separator + "token=" + encodeURIComponent(session));
     } catch (error) {
       next(error);
     }

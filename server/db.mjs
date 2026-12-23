@@ -24,6 +24,18 @@ export async function initDb(pool) {
       email text UNIQUE NOT NULL,
       password_hash text NOT NULL,
       role text NOT NULL DEFAULT 'user',
+      github_id bigint,
+      github_login text,
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS github_id bigint;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS github_login text;
+    CREATE UNIQUE INDEX IF NOT EXISTS users_github_id_idx ON users (github_id) WHERE github_id IS NOT NULL;
+    CREATE TABLE IF NOT EXISTS oauth_states (
+      state_hash text PRIMARY KEY,
+      provider text NOT NULL,
+      redirect text NOT NULL,
+      expires_at timestamptz NOT NULL,
       created_at timestamptz NOT NULL DEFAULT now()
     );
     CREATE TABLE IF NOT EXISTS sessions (

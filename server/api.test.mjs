@@ -30,7 +30,26 @@ before(async () => {
   );
   await ensureAdmin(pool, "admin@test.local", "admin12345");
   const vapid = await ensureVapid(pool);
-  const app = createApp({ pool, vapid });
+  const githubFetch = async (url, options = {}) => {
+    const target = String(url);
+    if (target.includes("/login/oauth/access_token")) {
+      const body = JSON.parse(options.body || "{}");
+      return Response.json({ access_token: "gh-" + body.code });
+    }
+    if (target.endsWith("/user")) {
+      const auth = options.headers?.Authorization || "";
+      if (auth.includes("gh-good"))
+        return Response.json({ id: 777001, login: "AllowedUser", email: null });
+      return Response.json({ id: 777002, login: "intruder", email: "intruder@example.com" });
+    }
+    if (target.endsWith("/user/emails")) {
+      return Response.json([
+        { email: "gh-admin@example.com", primary: true, verified: true },
+      ]);
+    }
+    return new Response("not found", { status: 404 });
+  };
+  const app = createApp({ pool, vapid, githubFetch });
   await new Promise((resolve) => {
     server = app.listen(0, "127.0.0.1", resolve);
   });
@@ -227,6 +246,66 @@ test("админ: карточки, источники, динамические
   await api("/api/admin/sources/server-source", { method: "DELETE", token: adminToken });
   const noSources = await api("/api/feed-sources");
   assert.equal(noSources.data.length, 0);
+});
+
+test("вход в админку через GitHub OAuth с allowlist", async () => {
+  process.env.GITHUB_CLIENT_ID = "client-id";
+  process.env.GITHUB_CLIENT_SECRET = "client-secret";
+  process.env.ADMIN_GITHUB_LOGINS = "alloweduser";
+  process.env.APP_URL = "http://admin.test";
+  const status = await api("/api/auth/github/status");
+  assert.equal(status.data.enabled, true);
+
+  const start = await fetch(base + "/api/auth/github/start?redirect=/admin", {
+    redirect: "manual",
+  });
+  assert.equal(start.status, 302);
+  const authorize = new URL(start.headers.get("location"));
+  assert.equal(authorize.origin, "https://github.com");
+  assert.equal(authorize.searchParams.get("client_id"), "client-id");
+  assert.equal(
+    authorize.searchParams.get("redirect_uri"),
+    "http://admin.test/api/auth/github/callback",
+  );
+  const state = authorize.searchParams.get("state");
+  assert.ok(state);
+
+  const callback = await fetch(
+    base + "/api/auth/github/callback?code=good&state=" + state,
+    { redirect: "manual" },
+  );
+  assert.equal(callback.status, 302);
+  const location = callback.headers.get("location");
+  assert.match(location, /^\/admin#token=/);
+  const githubToken = decodeURIComponent(location.split("token=")[1]);
+  const me = await api("/api/auth/me", { token: githubToken });
+  assert.equal(me.status, 200);
+  assert.equal(me.data.user.role, "admin");
+  assert.equal(me.data.user.email, "gh-admin@example.com");
+  const stats = await api("/api/admin/stats", { token: githubToken });
+  assert.equal(stats.status, 200);
+
+  const startDenied = await fetch(base + "/api/auth/github/start", {
+    redirect: "manual",
+  });
+  const stateDenied = new URL(startDenied.headers.get("location")).searchParams.get("state");
+  const denied = await fetch(
+    base + "/api/auth/github/callback?code=bad&state=" + stateDenied,
+    { redirect: "manual" },
+  );
+  assert.equal(denied.headers.get("location"), "/admin?github=denied");
+
+  const invalid = await fetch(
+    base + "/api/auth/github/callback?code=good&state=invalid",
+    { redirect: "manual" },
+  );
+  assert.equal(invalid.headers.get("location"), "/admin?github=error");
+
+  const existingUser = await pool.query(
+    "SELECT id FROM users WHERE github_login = 'alloweduser'",
+  );
+  assert.equal(existingUser.rows.length, 1);
+  await pool.query("DELETE FROM oauth_states");
 });
 
 test("ошибки клиентов, push-подписка и мониторинг", async () => {

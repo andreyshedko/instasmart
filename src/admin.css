@@ -136,3 +136,4 @@
 .admin-tabs { display: flex; }
 .admin-error-row { display: grid; gap: 3px; padding: 9px 11px; border-radius: 9px; background: var(--bg); color: var(--ink); font-size: .82rem; }
 .admin-error-row span { color: var(--caption); font-size: .74rem; overflow-wrap: anywhere; }
+.github-login { text-decoration: none; }

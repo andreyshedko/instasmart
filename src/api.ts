@@ -97,8 +97,21 @@ export interface ApiUser {
   role: "user" | "admin";
 }
 
+export function githubStartUrl(redirect = "/admin") {
+  return (
+    API_BASE +
+    "/api/auth/github/start?redirect=" +
+    encodeURIComponent(redirect)
+  );
+}
+
 export const api = {
   health: () => apiRequest<{ ok: boolean }>("/api/health", { auth: false, timeoutMs: 3000 }),
+  githubStatus: () =>
+    apiRequest<{ enabled: boolean }>("/api/auth/github/status", {
+      auth: false,
+      timeoutMs: 5000,
+    }),
   register: (email: string, password: string) =>
     apiRequest<{ token: string; user: ApiUser }>("/api/auth/register", {
       method: "POST",

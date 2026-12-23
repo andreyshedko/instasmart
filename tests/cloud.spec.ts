@@ -136,5 +136,41 @@ test("в настройках есть блоки уведомлений и ус
   await expect(page.getByRole("heading", { name: "Аккаунт и синхронизация" })).toBeVisible();
 });
 
+test("серверная админка: вход через GitHub и токен из callback", async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as unknown as { __CURIOUS_API__?: boolean }).__CURIOUS_API__ = true;
+  });
+  await mockPublicApi(page);
+  await page.route("**/api/auth/github/status", (route) => json(route, { enabled: true }));
+  await page.route("**/api/auth/me", (route) => {
+    const auth = route.request().headers().authorization ?? "";
+    if (auth === "Bearer github-session-token")
+      return json(route, {
+        user: { id: "3", email: "gh@example.com", role: "admin" },
+      });
+    return json(route, { error: "Требуется вход" }, 401);
+  });
+  await page.route("**/api/auth/github/start**", (route) =>
+    json(route, { ok: true }),
+  );
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(root + "/admin");
+  const githubLink = page.getByRole("link", { name: "Войти через GitHub" });
+  await expect(githubLink).toBeVisible();
+  await expect(githubLink).toHaveAttribute(
+    "href",
+    "/api/auth/github/start?redirect=%2Fadmin",
+  );
+  await expect(page.getByRole("heading", { name: "Вход в админку" })).toBeVisible();
+
+  await page.goto(root + "/admin#token=github-session-token");
+  await page.reload();
+  await expect(page.locator(".admin-tabs")).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem("curious.sessionToken"))).toBe(
+    "github-session-token",
+  );
+  await expect(page).not.toHaveURL(/token=/);
+});
+
 // Keep type import referenced for TS and future typed fixtures.
 export type _Card = RawContentCard;

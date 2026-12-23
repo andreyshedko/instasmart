@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { AdminServerPanel } from "./AdminServerPanel";
-import { api, getToken, setToken, serverEnabled, type ApiUser } from "./api";
+import { api, getToken, githubStartUrl, setToken, serverEnabled, type ApiUser } from "./api";
 import { currentUser, notifyAuthChange, onAuthChange } from "./cloudSync";
 import {
+  LogIn,
   ArrowLeft,
   CheckCircle2,
   Download,
@@ -253,6 +254,7 @@ export default function AdminApp() {
   const [portalPassword, setPortalPassword] = useState("");
   const [portalError, setPortalError] = useState("");
   const [portalBusy, setPortalBusy] = useState(false);
+  const [githubEnabled, setGithubEnabled] = useState<boolean | null>(null);
   const [tab, setTab] = useState<"cards" | "sources" | "server" | "transfer">("cards");
   const [revision, setRevision] = useState(0);
   const [message, setMessage] = useState("");
@@ -271,6 +273,34 @@ export default function AdminApp() {
   useEffect(() => {
     if (!serverMode) return;
     let cancelled = false;
+    const hashMatch = /(?:^|[#&])token=([^&]+)/.exec(location.hash);
+    if (hashMatch) {
+      setToken(decodeURIComponent(hashMatch[1]));
+      history.replaceState(null, "", location.pathname + location.search);
+      notifyAuthChange();
+    }
+    const params = new URLSearchParams(location.search);
+    const githubResult = params.get("github");
+    if (githubResult === "denied")
+      setPortalError("Этот GitHub-аккаунт не входит в список администраторов");
+    else if (githubResult === "error")
+      setPortalError("Не удалось войти через GitHub. Попробуйте ещё раз.");
+    if (githubResult) {
+      params.delete("github");
+      history.replaceState(
+        null,
+        "",
+        location.pathname + (params.toString() ? "?" + params.toString() : ""),
+      );
+    }
+    void api
+      .githubStatus()
+      .then((result) => {
+        if (!cancelled) setGithubEnabled(Boolean(result.enabled));
+      })
+      .catch(() => {
+        if (!cancelled) setGithubEnabled(false);
+      });
     const check = async () => {
       if (!getToken()) {
         if (!cancelled) {
@@ -514,6 +544,16 @@ export default function AdminApp() {
             <h2>Вход в админку</h2>
           </div>
           {portalError && <p className="admin-error" role="alert">{portalError}</p>}
+          {githubEnabled && (
+            <>
+              <a className="admin-primary github-login" href={githubStartUrl("/admin")}>
+                <LogIn size={18} /> Войти через GitHub
+              </a>
+              <p className="admin-muted">
+                Доступ разрешён только GitHub-аккаунтам из списка администраторов.
+              </p>
+            </>
+          )}
           <div className="admin-grid">
             <label>
               <span>Email администратора</span>
