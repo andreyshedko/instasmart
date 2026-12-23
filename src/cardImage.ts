@@ -45,20 +45,56 @@ export async function createCardImage(card: ContentCard): Promise<Blob> {
   ctx.font = '400 36px "Manrope Variable", sans-serif';
   ctx.fillText(card.category, 72, 72);
 
-  const legend = card.legend ?? card.title;
-  ctx.font = 'italic 76px "Literata Variable", Georgia, serif';
-  ctx.textAlign = "center";
-  const artLines = wrap(ctx, legend, 880).slice(0, 2);
-  artLines.forEach((line, index) => {
-    ctx.fillText(line, 540, 250 + index * 92);
-  });
-  ctx.strokeStyle = "#29392f55";
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(180, 520);
-  ctx.lineTo(900, 520);
-  ctx.stroke();
-  ctx.textAlign = "left";
+  let drewImage = false;
+  if (card.image?.url) {
+    try {
+      const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const element = new Image();
+        element.crossOrigin = "anonymous";
+        element.onload = () => resolve(element);
+        element.onerror = () => reject(Error("image"));
+        element.src = card.image!.url;
+      });
+      const width = 936;
+      const height = 380;
+      const x = 72;
+      const y = 170;
+      const scale = Math.max(width / image.width, height / image.height);
+      const drawWidth = image.width * scale;
+      const drawHeight = image.height * scale;
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(x, y, width, height, 18);
+      ctx.clip();
+      ctx.drawImage(
+        image,
+        x + (width - drawWidth) / 2,
+        y + (height - drawHeight) / 2,
+        drawWidth,
+        drawHeight,
+      );
+      ctx.restore();
+      drewImage = true;
+    } catch {
+      drewImage = false;
+    }
+  }
+  if (!drewImage) {
+    const legend = card.legend ?? card.title;
+    ctx.font = 'italic 76px "Literata Variable", Georgia, serif';
+    ctx.textAlign = "center";
+    const artLines = wrap(ctx, legend, 880).slice(0, 2);
+    artLines.forEach((line, index) => {
+      ctx.fillText(line, 540, 250 + index * 92);
+    });
+    ctx.strokeStyle = "#29392f55";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(180, 520);
+    ctx.lineTo(900, 520);
+    ctx.stroke();
+    ctx.textAlign = "left";
+  }
 
   let y = 620;
   ctx.font = '700 60px "Manrope Variable", sans-serif';

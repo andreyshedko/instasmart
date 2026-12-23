@@ -7,6 +7,11 @@ export const CARD_TYPES = [
   "history",
   "science",
   "quiz",
+  "myth",
+  "comparison",
+  "tip",
+  "paradox",
+  "connection",
 ];
 export const CATEGORIES = [
   "Психология",
@@ -96,7 +101,7 @@ export function validateCard(input, knownCards) {
       imageUrl &&
       (imageUrl.startsWith("https://") ||
         imageUrl.startsWith("http://localhost") ||
-        imageUrl.startsWith("data:image/svg+xml"))
+        /^data:image\/(svg\+xml|png|jpeg|jpg|webp);/i.test(imageUrl))
     ) {
       if (imageUrl.length > 300000) throw Error("Слишком большая иллюстрация");
       const kind = text(input.image.kind);
@@ -112,7 +117,7 @@ export function validateCard(input, knownCards) {
   }
   let options;
   let correct;
-  if (type === "quiz") {
+  if (type === "quiz" || type === "myth") {
     options = list(input.options);
     correct =
       typeof input.correct === "number" && Number.isInteger(input.correct)
@@ -168,6 +173,7 @@ export function normalizeSource(input) {
     category,
     enabled: input.enabled !== false,
     kind: input.kind === "reference" ? "reference" : "json",
+    moderation: input.moderation === "manual" ? "manual" : "auto",
     params: {
       limit: Number.isFinite(params.limit) ? Math.min(30, Math.max(1, Math.round(params.limit))) : 8,
       minReadingSeconds: Number.isFinite(params.minReadingSeconds)

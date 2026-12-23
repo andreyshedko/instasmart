@@ -16,6 +16,7 @@ export interface CachedFeedCard {
   sourceId: string;
   sourceName?: string;
   fetchedAt: number;
+  status?: "pending" | "approved" | "rejected";
 }
 
 function storage() {
@@ -138,6 +139,7 @@ export function applyLocalContent() {
     }
   }
   for (const entry of readFeedCache()) {
+    if (entry.status === "pending" || entry.status === "rejected") continue;
     try {
       const clean = sanitizeRawCard(entry.card, known, { trustSource: true });
       const normalized = normalizeCard(clean);
@@ -200,14 +202,36 @@ export function appendFeedCache(entries: CachedFeedCard[]) {
   const current = readFeedCache();
   const ids = new Set(current.map((entry) => entry.card.id));
   const next = [...current];
+  let added = 0;
+  let pending = 0;
   for (const entry of entries) {
     if (ids.has(entry.card.id)) continue;
     ids.add(entry.card.id);
     next.push(entry);
+    if (entry.status === "pending") pending++;
+    else if (entry.status !== "rejected") added++;
   }
   writeJson(FEED_KEY, next);
   applyLocalContent();
-  return next.length - current.length;
+  return { added, pending };
+}
+
+export function approveFeedCard(id: string) {
+  const next = readFeedCache().map((entry) =>
+    entry.card.id === id ? { ...entry, status: "approved" as const } : entry,
+  );
+  writeJson(FEED_KEY, next);
+  applyLocalContent();
+}
+
+export function rejectFeedCard(id: string) {
+  const next = readFeedCache().filter((entry) => entry.card.id !== id);
+  writeJson(FEED_KEY, next);
+  applyLocalContent();
+}
+
+export function pendingFeedCards() {
+  return readFeedCache().filter((entry) => entry.status === "pending");
 }
 
 export function clearFeedCache() {

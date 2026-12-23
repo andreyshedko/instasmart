@@ -140,3 +140,4 @@
 .admin-image-fields { margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: 11px; display: grid; gap: 10px; min-width: 0; }
 .admin-image-fields legend { font-weight: 650; font-size: .9rem; padding: 0 4px; }
 .admin-image-preview { width: min(100%, 360px); aspect-ratio: 16 / 10; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); }
+.admin-upload { align-self: flex-start; }

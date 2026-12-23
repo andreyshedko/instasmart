@@ -19,8 +19,10 @@ await mkdir('dist/privacy',{recursive:true})
 await writeFile('dist/privacy/index.html',template.replace(/<title>.*?<\/title>/,'<title>Политика конфиденциальности · Любопытно</title>'))
 await mkdir('dist/terms',{recursive:true})
 await writeFile('dist/terms/index.html',template.replace(/<title>.*?<\/title>/,'<title>Условия использования · Любопытно</title>'))
+await mkdir('dist/reset-password',{recursive:true})
+await writeFile('dist/reset-password/index.html',template.replace(/<title>.*?<\/title>/,'<title>Смена пароля · Любопытно</title>').replace('</head>','<meta name="robots" content="noindex"/></head>'))
 const assets=(await readdir('dist/assets')).map(file=>'/assets/'+file)
-const urls=['/','/admin/','/privacy/','/terms/',...cardUrls,'/manifest.json','/robots.txt','/icon.svg','/icon-180.png','/icon-192.png','/icon-512.png','/splash-1170x2532.png','/splash-1290x2796.png','/splash-1536x2048.png',...assets]
+const urls=['/','/admin/','/privacy/','/terms/','/reset-password/',...cardUrls,'/manifest.json','/robots.txt','/icon.svg','/icon-180.png','/icon-192.png','/icon-512.png','/splash-1170x2532.png','/splash-1290x2796.png','/splash-1536x2048.png',...assets]
 const version=createHash('sha256').update(JSON.stringify(urls)+template).digest('hex').slice(0,12)
 await writeFile('dist/sw.js',`
 const cacheName='curious-${version}';

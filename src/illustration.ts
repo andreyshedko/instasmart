@@ -71,3 +71,38 @@ export function localIllustration(card: {
     kind: "original",
   };
 }
+
+/** Reads an uploaded raster/SVG file and downscales it to a compact data URL. */
+export async function readImageFile(file: File): Promise<string> {
+  if (!file.type.startsWith("image/")) throw Error("Нужен файл изображения");
+  if (file.type === "image/svg+xml") {
+    if (file.size > 200_000) throw Error("SVG слишком большой (максимум 200 КБ)");
+    return "data:image/svg+xml;base64," + btoa(unescape(encodeURIComponent(await file.text())));
+  }
+  const source = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(Error("Не удалось прочитать файл"));
+    reader.readAsDataURL(file);
+  });
+  const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const element = new Image();
+    element.onload = () => resolve(element);
+    element.onerror = () => reject(Error("Не удалось открыть изображение"));
+    element.src = source;
+  });
+  for (const max of [1200, 900, 640]) {
+    const scale = Math.min(1, max / Math.max(image.width, image.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(image.width * scale));
+    canvas.height = Math.max(1, Math.round(image.height * scale));
+    const context = canvas.getContext("2d");
+    if (!context) throw Error("Canvas недоступен");
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    for (const quality of [0.82, 0.68, 0.55]) {
+      const result = canvas.toDataURL("image/jpeg", quality);
+      if (result.length <= 280_000) return result;
+    }
+  }
+  throw Error("Изображение слишком большое даже после сжатия");
+}

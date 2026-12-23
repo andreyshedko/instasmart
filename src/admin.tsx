@@ -33,7 +33,7 @@ import {
   type VerificationStatus,
 } from "./content";
 import { sanitizeRawCard, type KnownCard } from "./ingest";
-import { localIllustration } from "./illustration";
+import { localIllustration, readImageFile } from "./illustration";
 import { isDuplicateCard } from "./moderation";
 import {
   clearFeedCache,
@@ -44,6 +44,9 @@ import {
   resetBaseCard,
   saveAdminContent,
   upsertAdminCard,
+  approveFeedCard,
+  rejectFeedCard,
+  pendingFeedCards,
 } from "./localContent";
 import {
   DEFAULT_FEED_PARAMS,
@@ -68,6 +71,11 @@ const typeLabels: Record<CardType, string> = {
   history: "История",
   effect: "Психологический эффект",
   quote: "Цитата",
+  myth: "Миф или правда",
+  comparison: "Сравнение величин",
+  tip: "Практический совет",
+  paradox: "Парадокс",
+  connection: "Необычная связь",
 };
 
 const statusLabels: Record<VerificationStatus, string> = {
@@ -78,7 +86,7 @@ const statusLabels: Record<VerificationStatus, string> = {
 
 interface CardRow {
   raw: RawContentCard;
-  origin: "base" | "admin" | "feed";
+  origin: "base" | "admin" | "feed" | "pending";
   deleted: boolean;
   published: boolean;
 }
@@ -120,6 +128,16 @@ function buildRows(): CardRow[] {
       published: true,
     });
     seen.add(card.id);
+  }
+  for (const entry of pendingFeedCards()) {
+    if (seen.has(entry.card.id)) continue;
+    rows.push({
+      raw: entry.card,
+      origin: "pending",
+      deleted: false,
+      published: false,
+    });
+    seen.add(entry.card.id);
   }
   return rows;
 }
@@ -267,6 +285,7 @@ function emptySource(category: string): FeedSource {
     category,
     enabled: true,
     kind: "json",
+    moderation: "auto",
     params: { ...DEFAULT_FEED_PARAMS },
   };
 }
@@ -543,10 +562,12 @@ export default function AdminApp() {
     }
     setBusySource(source.id);
     try {
-      const { result, added } = await checkAndCacheSource(source);
+      const { result, added, pending: pendingCount } = await checkAndCacheSource(source);
       refresh();
       notify(
-        `«${source.name}»: получено ${result.cards.length}, новых ${added}, отклонено ${result.rejected}`,
+        source.moderation === "manual"
+          ? `«${source.name}»: получено ${result.cards.length}, на модерации ${pendingCount}, отклонено ${result.rejected}`
+          : `«${source.name}»: получено ${result.cards.length}, новых ${added}, отклонено ${result.rejected}`,
       );
     } catch (error) {
       refresh();
@@ -577,6 +598,15 @@ export default function AdminApp() {
       for (const item of list) {
         try {
           const clean = sanitizeRawCard(item, known, { allowDraft: true });
+          if (!clean.image?.url) {
+            clean.image = localIllustration({
+              id: clean.id,
+              title: clean.title,
+              category: clean.category,
+              color: clean.color,
+              legend: clean.legend,
+            });
+          }
           known.push({ id: clean.id, category: clean.category });
           accepted.push(clean);
         } catch {
@@ -895,6 +925,39 @@ export default function AdminApp() {
                     alt={cardForm.imageAlt || "Превью иллюстрации"}
                   />
                 )}
+                <label className="admin-ghost file-button admin-upload">
+                  Загрузить файл иллюстрации
+                  <input
+                    type="file"
+                    hidden
+                    accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      event.target.value = "";
+                      if (!file) return;
+                      void readImageFile(file)
+                        .then((dataUrl) =>
+                          setCardForm((form) =>
+                            form
+                              ? {
+                                  ...form,
+                                  imageUrl: dataUrl,
+                                  imageAlt: form.imageAlt || form.title,
+                                  imageAuthor: form.imageAuthor || "Загружено пользователем",
+                                  imageLicense: form.imageLicense || "Файл пользователя",
+                                  imageKind: form.imageKind || "original",
+                                }
+                              : form,
+                          ),
+                        )
+                        .catch((error) =>
+                          setCardError(
+                            error instanceof Error ? error.message : "Не удалось загрузить файл",
+                          ),
+                        );
+                    }}
+                  />
+                </label>
                 <div className="admin-grid">
                   <label className="admin-wide">
                     <span>URL иллюстрации</span>
@@ -957,7 +1020,7 @@ export default function AdminApp() {
                     <span className={"badge " + (row.published ? "ok" : "warn")}>
                       {row.published ? statusLabels[row.raw.verificationStatus] : row.deleted ? "скрыта локально" : statusLabels[row.raw.verificationStatus]}
                     </span>
-                    <span className="badge muted">{row.origin === "base" ? "из каталога" : row.origin === "admin" ? "локальная правка" : "из ленты"}</span>
+                    <span className="badge muted">{row.origin === "base" ? "из каталога" : row.origin === "admin" ? "локальная правка" : row.origin === "pending" ? "ждёт модерации" : "из ленты"}</span>
                   </div>
                   <h3>{row.raw.title || "(без заголовка)"}</h3>
                   <p className="admin-id">{row.raw.id}</p>
@@ -974,7 +1037,32 @@ export default function AdminApp() {
                   >
                     <Pencil size={15} /> Редактировать
                   </button>
-                  {row.deleted ? (
+                  {row.origin === "pending" ? (
+                    <>
+                      <button
+                        type="button"
+                        className="admin-ghost"
+                        onClick={() => {
+                          approveFeedCard(row.raw.id);
+                          refresh();
+                          notify("Карточка одобрена и добавлена в ленту");
+                        }}
+                      >
+                        <CheckCircle2 size={15} /> Одобрить
+                      </button>
+                      <button
+                        type="button"
+                        className="admin-ghost danger"
+                        onClick={() => {
+                          rejectFeedCard(row.raw.id);
+                          refresh();
+                          notify("Карточка отклонена");
+                        }}
+                      >
+                        <Trash2 size={15} /> Отклонить
+                      </button>
+                    </>
+                  ) : row.deleted ? (
                     <button
                       type="button"
                       className="admin-ghost"
@@ -1033,6 +1121,13 @@ export default function AdminApp() {
                   <select value={sourceForm.kind ?? "json"} onChange={(event) => setSourceForm({ ...sourceForm, kind: event.target.value === "reference" ? "reference" : "json" })}>
                     <option value="json">JSON-лента (загружает карточки)</option>
                     <option value="reference">URL из существующих карточек (справочный)</option>
+                  </select>
+                </label>
+                <label>
+                  <span>Модерация новых карточек</span>
+                  <select value={sourceForm.moderation ?? "auto"} onChange={(event) => setSourceForm({ ...sourceForm, moderation: event.target.value === "manual" ? "manual" : "auto" })}>
+                    <option value="auto">Публиковать автоматически</option>
+                    <option value="manual">Отправлять на модерацию</option>
                   </select>
                 </label>
                 <label className="admin-wide">
@@ -1120,9 +1215,14 @@ export default function AdminApp() {
                                 <span className="badge muted">справочный</span>
                               </>
                             ) : (
-                              <span className={"badge " + (source.enabled ? "ok" : "muted")}>
-                                {source.enabled ? "включён" : "выключен"}
-                              </span>
+                              <>
+                                <span className={"badge " + (source.enabled ? "ok" : "muted")}>
+                                  {source.enabled ? "включён" : "выключен"}
+                                </span>
+                                {source.moderation === "manual" && (
+                                  <span className="badge warn">модерация</span>
+                                )}
+                              </>
                             )}
                           </h4>
                           <a href={source.url} target="_blank" rel="noreferrer" className="admin-url">

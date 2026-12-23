@@ -144,6 +144,17 @@ function readTextSize(): number | undefined {
 }
 // A reload can interrupt IndexedDB between bookmarking a card and filing it.
 const libraryKey = "curious.library";
+const profileKey = "curious.profile";
+function readProfileMirror(): StoredProfile | undefined {
+  try {
+    const data = JSON.parse(localStorage.getItem(profileKey) ?? "null");
+    if (data && typeof data === "object" && !Array.isArray(data))
+      return data as StoredProfile;
+  } catch {
+    /* IndexedDB remains the primary source. */
+  }
+  return undefined;
+}
 function readLibrary():
   | Pick<State, "collections" | "saved">
   | undefined {
@@ -233,6 +244,11 @@ useStore.subscribe((state, previous) => {
       /* IndexedDB is the fallback when the synchronous write fails. */
     }
   }
+  try {
+    localStorage.setItem(profileKey, JSON.stringify(profileSnapshot(state)));
+  } catch {
+    /* IndexedDB is the fallback when local storage is full. */
+  }
   void db
     .then((d) => d.put("state", profileSnapshot(state), "profile"))
     .catch(() => {});
@@ -241,13 +257,16 @@ if (db) {
   void db
     .then((d) => d.get("state", "profile"))
     .then((snapshot: StoredProfile | undefined) => {
+      const mirror = readProfileMirror();
+      const source = mirror ?? snapshot;
       const linked = location.pathname.match(/^\/card\/([^/]+)/)?.[1];
-      const index = resolveStartIndex(snapshot, linked);
+      const index = resolveStartIndex(source, linked);
       useStore.setState({
         ...snapshot,
-        size: readTextSize() ?? snapshot?.size ?? 1,
-        archivedSeconds: snapshot?.archivedSeconds ?? 0,
-        collections: snapshot?.collections ?? readCollections(),
+        ...source,
+        size: readTextSize() ?? source?.size ?? 1,
+        archivedSeconds: source?.archivedSeconds ?? 0,
+        collections: source?.collections ?? readCollections(),
         ...readLibrary(),
         index,
         ready: true,

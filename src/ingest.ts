@@ -104,7 +104,7 @@ export function sanitizeRawCard(
 
   let optionsList: string[] | undefined;
   let correct: number | undefined;
-  if (type === "quiz") {
+  if (type === "quiz" || type === "myth") {
     optionsList = stringArray(input.options);
     correct =
       typeof input.correct === "number" && Number.isInteger(input.correct)
@@ -125,7 +125,7 @@ export function sanitizeRawCard(
     const validUrl =
       imageUrl.startsWith("https://") ||
       imageUrl.startsWith("http://localhost") ||
-      imageUrl.startsWith("data:image/svg+xml");
+      /^data:image\/(svg\+xml|png|jpeg|jpg|webp);/i.test(imageUrl);
     if (imageUrl && !validUrl) throw Error("URL иллюстрации должен быть https или SVG data URL");
     if (imageUrl.length > 300_000) throw Error("Слишком большая иллюстрация");
     if (imageUrl) {

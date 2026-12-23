@@ -125,15 +125,28 @@ export const api = {
       auth: false,
     }),
   logout: () => apiRequest<{ ok: boolean }>("/api/auth/logout", { method: "POST" }),
+  deleteAccount: () => apiRequest<{ ok: boolean }>("/api/account", { method: "DELETE" }),
+  forgotPassword: (email: string) =>
+    apiRequest<{ ok: boolean }>("/api/auth/forgot-password", {
+      method: "POST",
+      body: { email },
+      auth: false,
+    }),
+  resetPassword: (token: string, password: string) =>
+    apiRequest<{ ok: boolean }>("/api/auth/reset-password", {
+      method: "POST",
+      body: { token, password },
+      auth: false,
+    }),
   me: () => apiRequest<{ user: ApiUser }>("/api/auth/me"),
   getProfile: () =>
     apiRequest<{ data: Record<string, unknown> | null; revision: number; updatedAt: string | null }>(
       "/api/profile",
     ),
-  putProfile: (data: unknown) =>
+  putProfile: (data: unknown, baseRevision?: number) =>
     apiRequest<{ revision: number; updatedAt: string }>("/api/profile", {
       method: "PUT",
-      body: { data },
+      body: { data, ...(baseRevision !== undefined ? { baseRevision } : {}) },
     }),
   content: () =>
     apiRequest<{ cards: RawContentCard[]; count: number; version: number }>("/api/content", {

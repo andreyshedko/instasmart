@@ -26,10 +26,19 @@ export async function initDb(pool) {
       role text NOT NULL DEFAULT 'user',
       github_id bigint,
       github_login text,
+      email_verified boolean NOT NULL DEFAULT false,
       created_at timestamptz NOT NULL DEFAULT now()
     );
     ALTER TABLE users ADD COLUMN IF NOT EXISTS github_id bigint;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS github_login text;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified boolean NOT NULL DEFAULT false;
+    CREATE TABLE IF NOT EXISTS email_tokens (
+      token_hash text PRIMARY KEY,
+      user_id bigint NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      type text NOT NULL,
+      expires_at timestamptz NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
     CREATE UNIQUE INDEX IF NOT EXISTS users_github_id_idx ON users (github_id) WHERE github_id IS NOT NULL;
     CREATE TABLE IF NOT EXISTS oauth_states (
       state_hash text PRIMARY KEY,
@@ -85,6 +94,11 @@ export async function initDb(pool) {
     CREATE TABLE IF NOT EXISTS settings (
       key text PRIMARY KEY,
       value text NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS rate_limits (
+      key text PRIMARY KEY,
+      window_start timestamptz NOT NULL DEFAULT now(),
+      count integer NOT NULL DEFAULT 1
     );
   `);
 }

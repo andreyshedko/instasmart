@@ -1,6 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { catalog, cards } from "./catalog";
-import { applyLocalContent, clearFeedCache, readFeedCache } from "./localContent";
+import {
+  applyLocalContent,
+  approveFeedCard,
+  clearFeedCache,
+  pendingFeedCards,
+  readFeedCache,
+  rejectFeedCard,
+} from "./localContent";
 import { sanitizeRawCard } from "./ingest";
 import {
   DEFAULT_FEED_PARAMS,
@@ -212,6 +219,32 @@ describe("Загрузка из источников", () => {
     expect(catalog.byId("feed-space")).toBeTruthy();
     clearFeedCache();
     expect(catalog.byId("feed-space")).toBeUndefined();
+  });
+
+  it("источник с ручной модерацией складывает карточки в очередь до одобрения", async () => {
+    saveFeedSources([source({ moderation: "manual" })]);
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse([
+        sample({ id: "moderated-card" }),
+        sample({
+          id: "moderated-second",
+          title: "Вторая карточка для ручной модерации",
+          content:
+            "Другой текст карточки, который тоже должен попасть в очередь модерации и не появиться в публичной ленте до решения редактора.",
+        }),
+      ]),
+    ) as unknown as typeof fetch;
+    const result = await loadMoreCards({ fetchImpl, force: true });
+    expect(result.added).toBe(0);
+    expect(result.pending).toBe(2);
+    expect(catalog.byId("moderated-card")).toBeUndefined();
+    expect(pendingFeedCards()).toHaveLength(2);
+    approveFeedCard("moderated-card");
+    expect(catalog.byId("moderated-card")?.title).toBeTruthy();
+    expect(pendingFeedCards()).toHaveLength(1);
+    rejectFeedCard("moderated-second");
+    expect(pendingFeedCards()).toHaveLength(0);
+    expect(catalog.byId("moderated-second")).toBeUndefined();
   });
 
   it("проверка одного источника сохраняет статус и уведомляет об ошибке", async () => {

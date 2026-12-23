@@ -49,11 +49,31 @@ export function highlightParts(text: string, query: string): HighlightPart[] {
   return parts.length ? parts : [{ text, match: false }];
 }
 
+const endings = [
+  "иями", "ями", "ами", "ого", "его", "ому", "ему", "ыми", "ими",
+  "ой", "ей", "ий", "ый", "ая", "яя", "ое", "ее", "ые", "ие", "ую",
+  "юю", "ов", "ев", "ах", "ях", "ом", "ем", "ам", "ям", "у", "ю",
+  "а", "я", "ы", "и", "е", "о", "ь",
+];
+
+export function stemWord(word: string) {
+  const normalized = word.toLowerCase().replaceAll("ё", "е");
+  if (normalized.length <= 4) return normalized;
+  for (const ending of endings) {
+    if (normalized.endsWith(ending) && normalized.length - ending.length >= 3)
+      return normalized.slice(0, -ending.length);
+  }
+  return normalized;
+}
+
 export function matchesQuery(card: ContentCard, query: string) {
   const needle = normalizeSearch(query);
   if (!needle) return true;
   const haystack = searchText(card);
-  return needle
-    .split(" ")
-    .every((word) => haystack.includes(word.replaceAll("ё", "е")));
+  return needle.split(" ").every((word) => {
+    const normalized = word.replaceAll("ё", "е");
+    if (haystack.includes(normalized)) return true;
+    const stem = stemWord(normalized);
+    return stem.length >= 3 && haystack.includes(stem);
+  });
 }

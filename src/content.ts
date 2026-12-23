@@ -7,7 +7,12 @@ export type CardType =
   | "thought"
   | "history"
   | "science"
-  | "quiz";
+  | "quiz"
+  | "myth"
+  | "comparison"
+  | "tip"
+  | "paradox"
+  | "connection";
 
 export type VerificationStatus = "draft" | "verified" | "needs_review";
 
@@ -97,6 +102,11 @@ export const CARD_TYPES: CardType[] = [
   "history",
   "science",
   "quiz",
+  "myth",
+  "comparison",
+  "tip",
+  "paradox",
+  "connection",
 ];
 
 export const CATEGORIES = [
@@ -178,7 +188,7 @@ export function normalizeCard(raw: RawContentCard): ContentCard {
           },
         ];
   const quiz =
-    raw.type === "quiz" && raw.options && typeof raw.correct === "number"
+    (raw.type === "quiz" || raw.type === "myth") && raw.options && typeof raw.correct === "number"
       ? {
           question: raw.title,
           options: raw.options,

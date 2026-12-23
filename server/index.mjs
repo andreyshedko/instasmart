@@ -65,7 +65,7 @@ export async function ensureVapid(pool) {
   return { publicKey, privateKey, subject };
 }
 
-export function createApp({ pool, vapid, githubFetch, illustrationFetch }) {
+export function createApp({ pool, vapid, githubFetch, illustrationFetch, mailer }) {
   const app = express();
   async function sendAppHtml(res, file) {
     try {
@@ -79,14 +79,46 @@ export function createApp({ pool, vapid, githubFetch, illustrationFetch }) {
   app.disable("x-powered-by");
   app.set("trust proxy", 1);
   app.use(express.json({ limit: "2mb" }));
+  function allowedOrigin(origin) {
+    if (!origin) return null;
+    const configured = (process.env.ALLOWED_ORIGINS || "")
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean);
+    const appOrigin = process.env.APP_URL ? new URL(process.env.APP_URL).origin : "";
+    const allowed = new Set([
+      ...configured,
+      appOrigin,
+      "http://localhost:5173",
+      "http://127.0.0.1:5173",
+      "http://localhost:4173",
+      "http://127.0.0.1:4173",
+    ]);
+    try {
+      const parsed = new URL(origin);
+      if (["localhost", "127.0.0.1"].includes(parsed.hostname)) return origin;
+    } catch {
+      return null;
+    }
+    return allowed.has(origin) ? origin : null;
+  }
   app.use((req, res, next) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
-    res.setHeader("Access-Control-Allow-Origin", req.headers.origin || "*");
-    res.setHeader("Vary", "Origin");
-    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
-    res.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,DELETE,OPTIONS");
-    if (req.method === "OPTIONS") return res.sendStatus(204);
+    res.setHeader("X-Frame-Options", "DENY");
+    res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+    res.setHeader(
+      "Content-Security-Policy",
+      "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self'; connect-src 'self' https:; media-src 'self' https:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+    );
+    const origin = allowedOrigin(req.headers.origin);
+    if (origin) {
+      res.setHeader("Access-Control-Allow-Origin", origin);
+      res.setHeader("Vary", "Origin");
+      res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+      res.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,DELETE,OPTIONS");
+    }
+    if (req.method === "OPTIONS") return res.sendStatus(origin ? 204 : 403);
     next();
   });
 
@@ -136,6 +168,57 @@ export function createApp({ pool, vapid, githubFetch, illustrationFetch }) {
       if (override.verificationStatus === "verified") result.push(override);
     }
     return result;
+  }
+
+  async function rateLimit(key, limit, windowSeconds) {
+    try {
+      const result = await pool.query(
+        `INSERT INTO rate_limits (key, window_start, count) VALUES ($1, now(), 1)
+         ON CONFLICT (key) DO UPDATE SET
+           count = CASE WHEN rate_limits.window_start <= now() - ($2 * interval '1 second') THEN 1 ELSE rate_limits.count + 1 END,
+           window_start = CASE WHEN rate_limits.window_start <= now() - ($2 * interval '1 second') THEN now() ELSE rate_limits.window_start END
+         RETURNING count`,
+        [key, windowSeconds],
+      );
+      return result.rows[0].count <= limit;
+    } catch {
+      return true;
+    }
+  }
+  function clientIp(req) {
+    return (req.ip || req.socket?.remoteAddress || "unknown").toString();
+  }
+
+  async function sendMail({ to, subject, text }) {
+    if (typeof mailer === "function") {
+      await mailer({ to, subject, text });
+      return true;
+    }
+    const key = process.env.RESEND_API_KEY;
+    if (!key) return false;
+    try {
+      const response = await ghFetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          from: process.env.MAIL_FROM || "Любопытно <onboarding@resend.dev>",
+          to,
+          subject,
+          text,
+        }),
+      });
+      return response.ok;
+    } catch {
+      return false;
+    }
+  }
+  async function createEmailToken(userId, type, ttlMinutes) {
+    const token = createToken();
+    await pool.query(
+      "INSERT INTO email_tokens (token_hash, user_id, type, expires_at) VALUES ($1, $2, $3, now() + ($4 * interval '1 minute'))",
+      [hashToken(token), userId, type, ttlMinutes],
+    );
+    return token;
   }
 
   app.get("/api/health", (_req, res) => {
@@ -301,6 +384,8 @@ export function createApp({ pool, vapid, githubFetch, illustrationFetch }) {
   app.post("/api/auth/register", async (req, res, next) => {
     try {
       const email = normalizeEmail(req.body?.email);
+      if (!(await rateLimit("register:" + clientIp(req), 20, 600)))
+        return res.status(429).json({ error: "Слишком много попыток. Попробуйте позже." });
       const password = String(req.body?.password ?? "");
       if (!validEmail(email)) return res.status(400).json({ error: "Некорректный email" });
       if (password.length < 8)
@@ -314,7 +399,14 @@ export function createApp({ pool, vapid, githubFetch, illustrationFetch }) {
       );
       const user = created.rows[0];
       const token = await createSession(pool, user.id);
-      res.status(201).json({ token, user: { id: String(user.id), email: user.email, role: user.role } });
+      const verifyToken = await createEmailToken(user.id, "verify", 60 * 24);
+      const origin = appOrigin(req);
+      const sent = await sendMail({
+        to: email,
+        subject: "Подтвердите email в «Любопытно»",
+        text: "Здравствуйте! Подтвердите email: " + origin + "/api/auth/verify-email?token=" + verifyToken,
+      });
+      res.status(201).json({ token, user: { id: String(user.id), email: user.email, role: user.role }, verificationSent: sent });
     } catch (error) {
       next(error);
     }
@@ -323,6 +415,8 @@ export function createApp({ pool, vapid, githubFetch, illustrationFetch }) {
   app.post("/api/auth/login", async (req, res, next) => {
     try {
       const email = normalizeEmail(req.body?.email);
+      if (!(await rateLimit("login:" + clientIp(req), 30, 600)))
+        return res.status(429).json({ error: "Слишком много попыток входа. Попробуйте позже." });
       const password = String(req.body?.password ?? "");
       const found = await pool.query(
         "SELECT id, email, role, password_hash FROM users WHERE email = $1",
@@ -340,11 +434,86 @@ export function createApp({ pool, vapid, githubFetch, illustrationFetch }) {
     }
   });
 
+  app.get("/api/auth/verify-email", async (req, res, next) => {
+    try {
+      const token = typeof req.query.token === "string" ? req.query.token : "";
+      if (!token) return res.status(400).type("text").send("Нет токена подтверждения");
+      const found = await pool.query(
+        "SELECT user_id FROM email_tokens WHERE token_hash = $1 AND type = 'verify' AND expires_at > now()",
+        [hashToken(token)],
+      );
+      if (!found.rows.length) return res.status(400).type("text").send("Ссылка недействительна или истекла");
+      await pool.query("UPDATE users SET email_verified = true WHERE id = $1", [found.rows[0].user_id]);
+      await pool.query("DELETE FROM email_tokens WHERE token_hash = $1", [hashToken(token)]);
+      res.redirect((process.env.APP_URL || appOrigin(req)) + "/?email=verified");
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post("/api/auth/forgot-password", async (req, res, next) => {
+    try {
+      const email = normalizeEmail(req.body?.email);
+      if (!(await rateLimit("forgot:" + clientIp(req), 10, 600)))
+        return res.status(429).json({ error: "Слишком много запросов. Попробуйте позже." });
+      const found = await pool.query("SELECT id, email FROM users WHERE email = $1", [email]);
+      if (found.rows.length) {
+        const user = found.rows[0];
+        const token = await createEmailToken(user.id, "reset", 60);
+        const origin = appOrigin(req);
+        await sendMail({
+          to: user.email,
+          subject: "Восстановление пароля в «Любопытно»",
+          text: "Ссылка для смены пароля действует час: " + origin + "/reset-password?token=" + token,
+        });
+      }
+      res.json({ ok: true });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post("/api/auth/reset-password", async (req, res, next) => {
+    try {
+      const token = String(req.body?.token ?? "");
+      const password = String(req.body?.password ?? "");
+      if (password.length < 8)
+        return res.status(400).json({ error: "Пароль должен быть не короче 8 символов" });
+      const found = await pool.query(
+        "SELECT user_id FROM email_tokens WHERE token_hash = $1 AND type = 'reset' AND expires_at > now()",
+        [hashToken(token)],
+      );
+      if (!found.rows.length)
+        return res.status(400).json({ error: "Ссылка недействительна или истекла" });
+      const userId = found.rows[0].user_id;
+      await pool.query("UPDATE users SET password_hash = $1 WHERE id = $2", [
+        hashPassword(password),
+        userId,
+      ]);
+      await pool.query("DELETE FROM sessions WHERE user_id = $1", [userId]);
+      await pool.query("DELETE FROM email_tokens WHERE user_id = $1", [userId]);
+      res.json({ ok: true });
+    } catch (error) {
+      next(error);
+    }
+  });
+
   app.post("/api/auth/logout", auth, async (req, res, next) => {
     try {
       const header = req.headers.authorization || "";
       const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
       if (token) await pool.query("DELETE FROM sessions WHERE token_hash = $1", [hashToken(token)]);
+      res.json({ ok: true });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.delete("/api/account", auth, async (req, res, next) => {
+    try {
+      const userId = req.user.id;
+      await pool.query("DELETE FROM push_subscriptions WHERE user_id = $1", [userId]);
+      await pool.query("DELETE FROM users WHERE id = $1", [userId]);
       res.json({ ok: true });
     } catch (error) {
       next(error);
@@ -376,6 +545,23 @@ export function createApp({ pool, vapid, githubFetch, illustrationFetch }) {
     try {
       if (!req.body?.data || typeof req.body.data !== "object" || Array.isArray(req.body.data))
         return res.status(400).json({ error: "Нужен объект data" });
+      const baseRevision = req.body?.baseRevision;
+      if (typeof baseRevision === "number" && Number.isInteger(baseRevision)) {
+        const current = await pool.query(
+          "SELECT data, revision, updated_at FROM profiles WHERE user_id = $1",
+          [req.user.id],
+        );
+        const currentRevision = current.rows[0]?.revision ?? 0;
+        if (currentRevision !== baseRevision) {
+          return res.status(409).json({
+            error: "Профиль изменён на другом устройстве",
+            conflict: true,
+            revision: currentRevision,
+            data: current.rows[0]?.data ?? null,
+            updatedAt: current.rows[0]?.updated_at ?? null,
+          });
+        }
+      }
       const result = await pool.query(
         `INSERT INTO profiles (user_id, data, revision) VALUES ($1, $2, 1)
          ON CONFLICT (user_id) DO UPDATE SET data = EXCLUDED.data, revision = profiles.revision + 1, updated_at = now()
@@ -392,11 +578,8 @@ export function createApp({ pool, vapid, githubFetch, illustrationFetch }) {
   app.post("/api/errors", optionalAuth(pool), async (req, res, next) => {
     try {
       const ip = req.ip || "unknown";
-      const now = Date.now();
-      const bucket = (errorBuckets.get(ip) ?? []).filter((time) => now - time < 60_000);
-      if (bucket.length >= 60) return res.status(429).json({ error: "Слишком много сообщений" });
-      bucket.push(now);
-      errorBuckets.set(ip, bucket);
+      if (!(await rateLimit("errors:" + ip, 60, 60)))
+        return res.status(429).json({ error: "Слишком много сообщений" });
       const message = String(req.body?.message ?? "").trim().slice(0, 2000);
       if (!message) return res.status(400).json({ error: "Нужно сообщение об ошибке" });
       const result = await pool.query(
@@ -442,6 +625,90 @@ export function createApp({ pool, vapid, githubFetch, illustrationFetch }) {
     }
   });
 
+  function dueReviewId(data, now = Date.now()) {
+    if (!data || typeof data !== "object" || data.repeats === false) return null;
+    const events = Array.isArray(data.events) ? data.events : [];
+    const views = events.filter((event) => event.name === "card_viewed");
+    const lastReview = events.map((event) => event.name).lastIndexOf("review_shown");
+    if (events.slice(lastReview + 1).filter((event) => event.name === "card_viewed").length < 20)
+      return null;
+    const reviewed = new Set(
+      events.filter((event) => event.name === "review_shown").map((event) => event.id),
+    );
+    const lastViewed = views.at(-1)?.id;
+    const due = events.find(
+      (event) =>
+        event.name === "card_read" &&
+        typeof event.at === "number" &&
+        now - event.at >= 86_400_000 &&
+        event.id !== lastViewed &&
+        !reviewed.has(event.id),
+    );
+    return due?.id ?? null;
+  }
+
+  app.get("/api/cron/push", async (req, res, next) => {
+    try {
+      const secret = process.env.CRON_SECRET || "";
+      if (!secret) return res.status(503).json({ error: "CRON_SECRET не настроен" });
+      if (req.headers.authorization !== "Bearer " + secret)
+        return res.status(401).json({ error: "Неверный секрет cron" });
+      const [cards, profiles, subscriptions] = await Promise.all([
+        mergedCards(),
+        pool.query("SELECT user_id, data FROM profiles"),
+        pool.query("SELECT id, subscription, user_id FROM push_subscriptions WHERE user_id IS NOT NULL"),
+      ]);
+      const cardById = new Map(cards.map((card) => [card.id, card]));
+      const profileByUser = new Map(profiles.rows.map((row) => [String(row.user_id), row.data]));
+      const byUser = new Map();
+      for (const row of subscriptions.rows) {
+        const key = String(row.user_id);
+        if (!byUser.has(key)) byUser.set(key, []);
+        byUser.get(key).push(row);
+      }
+      const now = Date.now();
+      let sent = 0;
+      let failed = 0;
+      let skipped = 0;
+      for (const [userId, rows] of byUser) {
+        const data = profileByUser.get(userId);
+        const dueId = dueReviewId(data, now);
+        const card = dueId ? cardById.get(dueId) : null;
+        if (!card) {
+          skipped += rows.length;
+          continue;
+        }
+        const payload = JSON.stringify({
+          title: "Вспомнить прочитанное",
+          body: card.title,
+          url: "/card/" + card.id,
+        });
+        let delivered = false;
+        for (const row of rows) {
+          try {
+            await webpush.sendNotification(row.subscription, payload);
+            sent++;
+            delivered = true;
+          } catch (error) {
+            failed++;
+            if (error?.statusCode === 404 || error?.statusCode === 410)
+              await pool.query("DELETE FROM push_subscriptions WHERE id = $1", [row.id]);
+          }
+        }
+        if (delivered) {
+          const events = Array.isArray(data.events) ? data.events : [];
+          await pool.query("UPDATE profiles SET data = jsonb_set(data, '{events}', $1::jsonb), updated_at = now(), revision = revision + 1 WHERE user_id = $2", [
+            JSON.stringify([...events, { name: "review_shown", id: card.id, at: now }]),
+            userId,
+          ]);
+        }
+      }
+      res.json({ sent, failed, skipped, total: subscriptions.rows.length });
+    } catch (error) {
+      next(error);
+    }
+  });
+
   app.post("/api/admin/push/test", admin, async (req, res, next) => {
     try {
       const title = String(req.body?.title ?? "Любопытно").slice(0, 120);
@@ -472,6 +739,8 @@ export function createApp({ pool, vapid, githubFetch, illustrationFetch }) {
 
   app.post("/api/admin/illustration", admin, async (req, res, next) => {
     try {
+      if (!(await rateLimit("illustration:" + req.user.id, 60, 600)))
+        return res.status(429).json({ error: "Слишком много запросов иллюстраций" });
       const body = req.body ?? {};
       const card = {
         title: String(body.title ?? "").trim().slice(0, 300),
@@ -677,6 +946,7 @@ export function createApp({ pool, vapid, githubFetch, illustrationFetch }) {
       const html = template
         .replace(/<title>.*?<\/title>/, `<title>${escape(card.title)} · Любопытно</title>`)
         .replace("</head>", meta + '<script>window.__CURIOUS_API__=true</script></head>');
+      res.setHeader("Cache-Control", "public, max-age=0, s-maxage=300");
       res.type("html").send(html);
     } catch (error) {
       next(error);
@@ -693,6 +963,7 @@ export function createApp({ pool, vapid, githubFetch, illustrationFetch }) {
       if (!card) return next();
       const origin = process.env.APP_URL || `${req.protocol}://${req.get("host")}`;
       const png = await renderSharePng(card, Number(match[2]), origin);
+      res.setHeader("Cache-Control", "public, max-age=600, s-maxage=3600");
       res.type("image/png").send(png);
     } catch (error) {
       next(error);
@@ -712,6 +983,8 @@ export function createApp({ pool, vapid, githubFetch, illustrationFetch }) {
     ["/privacy/", "privacy/index.html"],
     ["/terms", "terms/index.html"],
     ["/terms/", "terms/index.html"],
+    ["/reset-password", "reset-password/index.html"],
+    ["/reset-password/", "reset-password/index.html"],
   ]) {
     app.get(route, async (_req, res) => {
       const target = path.join(distDir, file);

@@ -25,6 +25,7 @@ export interface FeedSource {
   category: string;
   enabled: boolean;
   kind?: "json" | "reference";
+  moderation?: "auto" | "manual";
   params: FeedSourceParams;
 }
 
@@ -148,6 +149,7 @@ export function normalizeFeedSource(input: unknown): FeedSource | null {
     category,
     enabled: raw.enabled !== false,
     kind: raw.kind === "reference" ? "reference" : "json",
+    moderation: raw.moderation === "manual" ? "manual" : "auto",
     params: sanitizeSourceParams(raw.params),
   };
 }
@@ -343,17 +345,18 @@ export async function checkAndCacheSource(
       lastRejected: result.rejected,
     };
     saveFeedMeta(meta);
-    const added = result.cards.length
+    const cached = result.cards.length
       ? appendFeedCache(
           result.cards.map((card) => ({
             card,
             sourceId: source.id,
             sourceName: source.name,
             fetchedAt: now,
+            status: source.moderation === "manual" ? "pending" : "approved",
           })),
         )
-      : 0;
-    return { result, added };
+      : { added: 0, pending: 0 };
+    return { result, added: cached.added, pending: cached.pending };
   } catch (error) {
     const message = error instanceof Error ? error.message : "Ошибка загрузки";
     meta[source.id] = {
@@ -385,6 +388,7 @@ let inFlight: Promise<LoadMoreResult> | null = null;
 
 export interface LoadMoreResult {
   added: number;
+  pending: number;
   cards: RawContentCard[];
   offline: boolean;
   errors: string[];
@@ -424,6 +428,7 @@ async function runLoadMore(options: LoadMoreOptions): Promise<LoadMoreResult> {
   if (offline)
     return {
       added: 0,
+      pending: 0,
       cards: [],
       offline: true,
       errors: ["Нет подключения к интернету"],
@@ -439,6 +444,7 @@ async function runLoadMore(options: LoadMoreOptions): Promise<LoadMoreResult> {
   if (!all.length)
     return {
       added: 0,
+      pending: 0,
       cards: [],
       offline: false,
       errors: [],
@@ -455,6 +461,7 @@ async function runLoadMore(options: LoadMoreOptions): Promise<LoadMoreResult> {
   if (!available.length)
     return {
       added: 0,
+      pending: 0,
       cards: [],
       offline: false,
       errors: [],
@@ -505,6 +512,7 @@ async function runLoadMore(options: LoadMoreOptions): Promise<LoadMoreResult> {
           sourceId: source.id,
           sourceName: source.name,
           fetchedAt: now,
+          status: source.moderation === "manual" ? "pending" : "approved",
         });
       }
     } else {
@@ -521,9 +529,12 @@ async function runLoadMore(options: LoadMoreOptions): Promise<LoadMoreResult> {
     }
   });
   saveFeedMeta(meta);
-  const added = merged.length ? appendFeedCache(merged) : 0;
+  const cached = merged.length
+    ? appendFeedCache(merged)
+    : { added: 0, pending: 0 };
   return {
-    added,
+    added: cached.added,
+    pending: cached.pending,
     cards: merged.map((entry) => entry.card),
     offline: false,
     errors,

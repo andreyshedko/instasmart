@@ -35,6 +35,7 @@ import { loadMoreCards, readFeedSources } from "./feed";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { useServiceWorkerUpdate } from "./useServiceWorkerUpdate";
 import LegalPage from "./LegalPage";
+import ResetPasswordPage from "./ResetPasswordPage";
 import { downloadCardImage } from "./cardImage";
 import { AccountPanel } from "./AccountPanel";
 import { startCloudAutoSync } from "./cloudSync";
@@ -1077,6 +1078,7 @@ const normalizedPath = location.pathname
   .replace(/\/+$/, "");
 const isAdmin = normalizedPath === "/admin";
 const legal = normalizedPath === "/privacy" ? "privacy" : normalizedPath === "/terms" ? "terms" : null;
+const resetPassword = normalizedPath === "/reset-password";
 createRoot(document.getElementById("root")!).render(
   <ErrorBoundary>
     {isAdmin ? (
@@ -1087,6 +1089,8 @@ createRoot(document.getElementById("root")!).render(
       </React.Suspense>
     ) : legal ? (
       <LegalPage kind={legal} />
+    ) : resetPassword ? (
+      <ResetPasswordPage />
     ) : (
       <App />
     )}

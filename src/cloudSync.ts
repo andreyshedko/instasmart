@@ -23,6 +23,7 @@ export function onAuthChange(listener: () => void) {
 }
 
 let syncing = false;
+let lastRevision = 0;
 let lastSyncAt: number | null = null;
 let lastSyncError = "";
 
@@ -190,6 +191,14 @@ export async function loginUser(email: string, password: string) {
   return result.user;
 }
 
+export async function deleteAccount() {
+  await api.deleteAccount();
+  setToken(null);
+  lastSyncAt = null;
+  lastRevision = 0;
+  notifyAuthChange();
+}
+
 export async function logoutUser() {
   try {
     await api.logout();
@@ -198,6 +207,7 @@ export async function logoutUser() {
   }
   setToken(null);
   lastSyncAt = null;
+  lastRevision = 0;
   notifyAuthChange();
 }
 
@@ -209,7 +219,11 @@ export async function syncProfileNow() {
     const remote = await api.getProfile();
     const merged = mergeProfiles(profileSnapshot(useStore.getState()), remote.data);
     useStore.setState(merged);
-    const result = await api.putProfile(profileSnapshot(useStore.getState()));
+    const result = await api.putProfile(
+      profileSnapshot(useStore.getState()),
+      remote.revision,
+    );
+    lastRevision = result.revision;
     lastSyncAt = Date.now();
     return { revision: result.revision, hadRemote: Boolean(remote.data) };
   } catch (error) {
@@ -226,10 +240,28 @@ async function pushLatest() {
   syncing = true;
   lastSyncError = "";
   try {
-    await api.putProfile(profileSnapshot(useStore.getState()));
+    const result = await api.putProfile(
+      profileSnapshot(useStore.getState()),
+      lastRevision,
+    );
+    lastRevision = result.revision;
     lastSyncAt = Date.now();
   } catch (error) {
     lastSyncError = error instanceof Error ? error.message : "Ошибка синхронизации";
+    const status =
+      error && typeof error === "object" && "status" in error
+        ? Number(error.status)
+        : 0;
+    if (status === 409) {
+      // Another device updated the profile: merge server changes and retry.
+      syncing = false;
+      try {
+        await syncProfileNow();
+      } catch {
+        /* error already recorded */
+      }
+      return;
+    }
   } finally {
     syncing = false;
     notifyAuthChange();

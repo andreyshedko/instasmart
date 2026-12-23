@@ -9,6 +9,7 @@ let base;
 let adminToken;
 let userToken;
 let illustrationMode = "openverse";
+const sentMails = [];
 const illustrationFetch = async (url) => {
   const target = String(url);
   if (target.includes("api.openverse.org")) {
@@ -61,7 +62,7 @@ async function api(path, options = {}) {
 before(async () => {
   await initDb(pool);
   await pool.query(
-    "TRUNCATE users RESTART IDENTITY CASCADE; TRUNCATE cards; TRUNCATE deleted_cards; TRUNCATE feed_sources; TRUNCATE push_subscriptions; TRUNCATE client_errors; TRUNCATE settings;",
+    "TRUNCATE users RESTART IDENTITY CASCADE; TRUNCATE cards; TRUNCATE deleted_cards; TRUNCATE feed_sources; TRUNCATE push_subscriptions; TRUNCATE client_errors; TRUNCATE settings; TRUNCATE rate_limits;",
   );
   process.env.GITHUB_CLIENT_ID = "client-id";
   process.env.GITHUB_CLIENT_SECRET = "client-secret";
@@ -88,7 +89,15 @@ before(async () => {
     }
     return new Response("not found", { status: 404 });
   };
-  const app = createApp({ pool, vapid, githubFetch, illustrationFetch });
+  const app = createApp({
+    pool,
+    vapid,
+    githubFetch,
+    illustrationFetch,
+    mailer: async (message) => {
+      sentMails.push(message);
+    },
+  });
   await new Promise((resolve) => {
     server = app.listen(0, "127.0.0.1", resolve);
   });
@@ -163,6 +172,22 @@ test("регистрация, вход, профиль и синхронизац
   assert.equal(profile.data.revision, 2);
   assert.deepEqual(profile.data.data.saved, ["venus", "mug"]);
 
+  const conflict = await api("/api/profile", {
+    method: "PUT",
+    token: userToken,
+    body: { data: { saved: ["venus"] }, baseRevision: 1 },
+  });
+  assert.equal(conflict.status, 409);
+  assert.equal(conflict.data.revision, 2);
+  assert.deepEqual(conflict.data.data.saved, ["venus", "mug"]);
+  const retried = await api("/api/profile", {
+    method: "PUT",
+    token: userToken,
+    body: { data: { saved: ["venus", "mug", "theseus"] }, baseRevision: 2 },
+  });
+  assert.equal(retried.status, 200);
+  assert.equal(retried.data.revision, 3);
+
   const unauth = await api("/api/profile");
   assert.equal(unauth.status, 401);
 
@@ -182,6 +207,70 @@ test("регистрация, вход, профиль и синхронизац
     body: { email: "user@test.local", password: "wrong-password" },
   });
   assert.equal(bad.status, 401);
+});
+
+test("подтверждение email и восстановление пароля", async () => {
+  sentMails.length = 0;
+  const registered = await api("/api/auth/register", {
+    method: "POST",
+    body: { email: "reset@test.local", password: "oldpassword" },
+  });
+  assert.equal(registered.status, 201);
+  assert.equal(registered.data.verificationSent, true);
+  const verifyMail = sentMails.find((mail) => mail.to === "reset@test.local");
+  assert.ok(verifyMail);
+  const verifyToken = verifyMail.text.match(/verify-email\?token=([a-f0-9]+)/)?.[1];
+  assert.ok(verifyToken);
+  const verified = await fetch(base + "/api/auth/verify-email?token=" + verifyToken, {
+    redirect: "manual",
+  });
+  assert.equal(verified.status, 302);
+  assert.match(verified.headers.get("location"), /\?email=verified$/);
+  const flag = await pool.query("SELECT email_verified FROM users WHERE email = $1", [
+    "reset@test.local",
+  ]);
+  assert.equal(flag.rows[0].email_verified, true);
+
+  const unknown = await api("/api/auth/forgot-password", {
+    method: "POST",
+    body: { email: "nobody@test.local" },
+  });
+  assert.equal(unknown.status, 200);
+  const forgot = await api("/api/auth/forgot-password", {
+    method: "POST",
+    body: { email: "reset@test.local" },
+  });
+  assert.equal(forgot.status, 200);
+  const resetMail = sentMails.find((mail) => mail.subject.includes("Восстановление"));
+  assert.ok(resetMail);
+  const resetToken = resetMail.text.match(/reset-password\?token=([a-f0-9]+)/)?.[1];
+  assert.ok(resetToken);
+
+  const short = await api("/api/auth/reset-password", {
+    method: "POST",
+    body: { token: resetToken, password: "123" },
+  });
+  assert.equal(short.status, 400);
+  const reset = await api("/api/auth/reset-password", {
+    method: "POST",
+    body: { token: resetToken, password: "newpassword123" },
+  });
+  assert.equal(reset.status, 200);
+  const oldLogin = await api("/api/auth/login", {
+    method: "POST",
+    body: { email: "reset@test.local", password: "oldpassword" },
+  });
+  assert.equal(oldLogin.status, 401);
+  const newLogin = await api("/api/auth/login", {
+    method: "POST",
+    body: { email: "reset@test.local", password: "newpassword123" },
+  });
+  assert.equal(newLogin.status, 200);
+  const reused = await api("/api/auth/reset-password", {
+    method: "POST",
+    body: { token: resetToken, password: "anotherpassword" },
+  });
+  assert.equal(reused.status, 400);
 });
 
 test("админ: карточки, источники, динамические OG и PNG", async () => {
@@ -287,6 +376,21 @@ test("админ: карточки, источники, динамические
   await api("/api/admin/sources/server-source", { method: "DELETE", token: adminToken });
   const noSources = await api("/api/feed-sources");
   assert.equal(noSources.data.length, 0);
+});
+
+test("удаление аккаунта и ограниченный CORS", async () => {
+  const registered = await api("/api/auth/register", {
+    method: "POST",
+    body: { email: "delete-me@test.local", password: "password123" },
+  });
+  assert.equal(registered.status, 201);
+  const token = registered.data.token;
+  const cors = await fetch(base + "/api/health", { headers: { Origin: "https://evil.example" } });
+  assert.equal(cors.headers.get("access-control-allow-origin"), null);
+  const removed = await api("/api/account", { method: "DELETE", token });
+  assert.equal(removed.status, 200);
+  const after = await api("/api/auth/me", { token });
+  assert.equal(after.status, 401);
 });
 
 test("вход в админку через GitHub OAuth с allowlist", async () => {
@@ -432,4 +536,17 @@ test("ошибки клиентов, push-подписка и мониторин
   });
   assert.equal(emptyPush.status, 200);
   assert.equal(emptyPush.data.total, 1);
+
+  const cronUnauthorized = await api("/api/cron/push");
+  assert.equal(cronUnauthorized.status, 503);
+  process.env.CRON_SECRET = "cron-test-secret";
+  const cronDenied = await api("/api/cron/push");
+  assert.equal(cronDenied.status, 401);
+  const cron = await api("/api/cron/push", {
+    headers: { Authorization: "Bearer cron-test-secret" },
+  });
+  assert.equal(cron.status, 200);
+  assert.equal(cron.data.total, 1);
+  assert.equal(cron.data.sent, 0);
+  delete process.env.CRON_SECRET;
 });

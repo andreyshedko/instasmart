@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { Bell, Cloud, Download, LogIn, LogOut, RefreshCw, Smartphone } from "lucide-react";
-import type { ApiUser } from "./api";
+import { api, type ApiUser } from "./api";
 import {
   currentUser,
   getSyncInfo,
   loginUser,
   logoutUser,
+  deleteAccount,
   onAuthChange,
   registerUser,
   syncProfileNow,
@@ -20,6 +21,8 @@ export function AccountPanel() {
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
   const [sync, setSync] = useState(getSyncInfo());
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [forgot, setForgot] = useState(false);
   const [pushStatus, setPushStatus] = useState<
     "unsupported" | "denied" | "enabled" | "disabled"
   >("disabled");
@@ -27,6 +30,12 @@ export function AccountPanel() {
 
   useEffect(() => {
     let cancelled = false;
+    const params = new URLSearchParams(location.search);
+    if (params.get("email") === "verified") {
+      setMessage("Email подтверждён");
+      params.delete("email");
+      history.replaceState(null, "", location.pathname + (params.toString() ? "?" + params.toString() : ""));
+    }
     const refresh = async () => {
       const next = await currentUser();
       if (!cancelled) {
@@ -136,6 +145,34 @@ export function AccountPanel() {
             <button type="button" className="pill" onClick={() => void signOut()}>
               <LogOut size={15} /> Выйти
             </button>
+            {confirmDelete ? (
+              <>
+                <button
+                  type="button"
+                  className="pill"
+                  onClick={() => {
+                    void deleteAccount()
+                      .then(() => {
+                        setUser(null);
+                        setConfirmDelete(false);
+                        setMessage("Аккаунт и серверный профиль удалены. Локальные данные остались на устройстве.");
+                      })
+                      .catch((error) =>
+                        setMessage(error instanceof Error ? error.message : "Не удалось удалить аккаунт"),
+                      );
+                  }}
+                >
+                  Подтвердить удаление аккаунта
+                </button>
+                <button type="button" className="pill" onClick={() => setConfirmDelete(false)}>
+                  Отмена
+                </button>
+              </>
+            ) : (
+              <button type="button" className="pill" onClick={() => setConfirmDelete(true)}>
+                Удалить аккаунт
+              </button>
+            )}
           </div>
         </>
       ) : (
@@ -180,7 +217,35 @@ export function AccountPanel() {
               >
                 {busy === "register" ? "Создаём…" : "Создать аккаунт"}
               </button>
+              {forgot ? (
+                <button
+                  type="button"
+                  className="pill"
+                  disabled={Boolean(busy) || !email.trim()}
+                  onClick={() => {
+                    setBusy("forgot");
+                    setMessage("");
+                    void api
+                      .forgotPassword(email.trim())
+                      .then(() => setMessage("Если такой email зарегистрирован, мы отправили ссылку для смены пароля."))
+                      .catch((error) => setMessage(error instanceof Error ? error.message : "Не удалось отправить запрос"))
+                      .finally(() => setBusy(""));
+                  }}
+                >
+                  {busy === "forgot" ? "Отправляем…" : "Отправить ссылку"}
+                </button>
+              ) : (
+                <button type="button" className="pill" onClick={() => setForgot(true)}>
+                  Забыли пароль?
+                </button>
+              )}
             </div>
+            {forgot && (
+              <p className="account-status">
+                Укажите email выше и нажмите «Отправить ссылку» — придёт письмо со
+                ссылкой на смену пароля (если отправка писем настроена на сервере).
+              </p>
+            )}
           </div>
         </>
       )}

@@ -33,6 +33,11 @@ const labels: Record<string, string> = {
   history: "История",
   effect: "Психологический эффект",
   quote: "Цитата",
+  myth: "Миф или правда",
+  comparison: "Сравнение величин",
+  tip: "Практический совет",
+  paradox: "Парадокс",
+  connection: "Необычная связь",
 };
 
 function Illustration({ card }: { card: Card }) {

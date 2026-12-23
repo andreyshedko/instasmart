@@ -7,6 +7,11 @@ export const CARD_TYPES = [
   "history",
   "science",
   "quiz",
+  "myth",
+  "comparison",
+  "tip",
+  "paradox",
+  "connection",
 ];
 
 export const CATEGORIES = [
@@ -102,7 +107,7 @@ export function validateContent(cards) {
       );
     if (card.legend !== undefined)
       check(typeof card.legend === "string" && card.legend.trim(), "legend");
-    if (card.type === "quiz")
+    if (card.type === "quiz" || card.type === "myth")
       check(
         Array.isArray(card.options) &&
           card.options.length >= 2 &&

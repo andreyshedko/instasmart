@@ -14,6 +14,13 @@ describe("Поиск по карточкам", () => {
     expect(matchesQuery(withYo, "венере")).toBe(true);
     expect(matchesQuery(withYo, "венерический")).toBe(false);
   });
+  it("находит слова с разными окончаниями", () => {
+    const venus = cards.find((card) => card.id === "venus")!;
+    expect(matchesQuery(venus, "Венера")).toBe(true);
+    expect(matchesQuery(venus, "планеты")).toBe(true);
+    expect(matchesQuery(venus, "вращения")).toBe(true);
+    expect(matchesQuery(venus, "абракадабра")).toBe(false);
+  });
   it("подсвечивает совпадения и учитывает е/ё", () => {
     const parts = highlightParts("На Венере год проходит быстрее", "венере год");
     expect(parts.filter((part) => part.match).map((part) => part.text)).toEqual([

@@ -39,6 +39,16 @@ test("профиль понятно объясняет возвраты D1/D7/D3
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
+test("страница смены пароля открывается по ссылке из письма", async ({ page }) => {
+  await page.goto(root + "/reset-password?token=test-token");
+  await expect(page.getByRole("heading", { name: "Новый пароль" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Сменить пароль" })).toBeVisible();
+  await page.getByLabel("Новый пароль").fill("password123");
+  await page.getByLabel("Повторите пароль").fill("password456");
+  await page.getByRole("button", { name: "Сменить пароль" }).click();
+  await expect(page.getByRole("alert")).toContainText("Пароли не совпадают");
+});
+
 for (const [path, title] of [
   ["/privacy", "Политика конфиденциальности"],
   ["/terms", "Условия использования и источники"],
