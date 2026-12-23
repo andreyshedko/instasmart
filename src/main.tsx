@@ -29,11 +29,13 @@ import { baseIds, cards } from "./catalog";
 import { useStore, rank, localAnalytics, profileSnapshot } from "./store";
 import { createSessionTracker } from "./session";
 import { createProfileBackup, parseProfileBackup } from "./profileBackup";
-import { matchesQuery } from "./search";
+import { highlightParts, matchesQuery } from "./search";
 import { applyLocalContent } from "./localContent";
 import { loadMoreCards, readFeedSources } from "./feed";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { useServiceWorkerUpdate } from "./useServiceWorkerUpdate";
+import LegalPage from "./LegalPage";
+import { downloadCardImage } from "./cardImage";
 import "./style.css";
 import { topics, catalog } from "./catalog";
 import {CollectionEditor} from "./Collections";
@@ -47,6 +49,16 @@ import { ReadingDeck, type DeckNavigation } from "./ReadingDeck";
 
 const AdminApp = React.lazy(() => import("./admin"));
 applyLocalContent();
+
+function Highlight({ text, query }: { text: string; query: string }) {
+  return (
+    <>
+      {highlightParts(text, query).map((part, index) =>
+        part.match ? <mark key={index}>{part.text}</mark> : part.text,
+      )}
+    </>
+  );
+}
 
 function App() {
   const [feedVersion, setFeedVersion] = useState(0);
@@ -599,7 +611,7 @@ function App() {
                         P("Лента");
                       }}
                     >
-                      {c.title}
+                      <Highlight text={c.title} query={query} />
                       <ArrowUpRight />
                     </button>
                   ))}
@@ -709,7 +721,9 @@ function App() {
                     >
                       <span>
                         <small>{c.category}</small>
-                        <h2>{c.title}</h2>
+                        <h2>
+                          <Highlight text={c.title} query={query} />
+                        </h2>
                       </span>
                       <ArrowUpRight />
                     </button>
@@ -887,6 +901,12 @@ function App() {
                   <button className="pill" onClick={() => D("privacy")}>
                     Конфиденциальность и данные
                   </button>
+                  <a className="pill" href="/privacy">
+                    Политика конфиденциальности
+                  </a>
+                  <a className="pill" href="/terms">
+                    Условия использования
+                  </a>
                   <a className="pill" href="/admin">
                     Админ-панель
                   </a>
@@ -946,6 +966,10 @@ function App() {
                   <p>
                     Полностью удалить локальные данные можно в настройках кнопкой
                     «Очистить локальные данные».
+                  </p>
+                  <p>
+                    <a href="/privacy">Открыть полную политику</a> ·{" "}
+                    <a href="/terms">Условия использования</a>
                   </p>
                   <button className="pill" onClick={() => D("settings")}>
                     Назад к настройкам
@@ -1009,10 +1033,25 @@ function App() {
                       </a>
                     </>
                   ) : (
-                    <p className="share-note">
-                      Карточка добавлена из локального источника — поделитесь
-                      ссылкой или текстом.
-                    </p>
+                    <>
+                      <h3>Сохранить картинку</h3>
+                      <button
+                        className="pill"
+                        onClick={() => {
+                          s.act("card_shared", active.id);
+                          void downloadCardImage(active)
+                            .then(() => notify("Картинка сохранена"))
+                            .catch(() => notify("Не удалось создать картинку"));
+                        }}
+                      >
+                        <Download size={16} />
+                        Сохранить картинку
+                      </button>
+                      <p className="share-note">
+                        Карточка добавлена из локального источника — PNG будет
+                        создан на устройстве.
+                      </p>
+                    </>
                   )}
                 </>
               )}
@@ -1044,6 +1083,7 @@ const normalizedPath = location.pathname
   .replace(/\/index\.html$/, "")
   .replace(/\/+$/, "");
 const isAdmin = normalizedPath === "/admin";
+const legal = normalizedPath === "/privacy" ? "privacy" : normalizedPath === "/terms" ? "terms" : null;
 createRoot(document.getElementById("root")!).render(
   <ErrorBoundary>
     {isAdmin ? (
@@ -1052,6 +1092,8 @@ createRoot(document.getElementById("root")!).render(
       >
         <AdminApp />
       </React.Suspense>
+    ) : legal ? (
+      <LegalPage kind={legal} />
     ) : (
       <App />
     )}

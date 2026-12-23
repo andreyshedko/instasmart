@@ -29,12 +29,18 @@ export function readingStats(
     saves = 0,
     shares = 0,
     sessions = 0,
-    seconds = Math.max(0, archivedSeconds);
+    seconds = Math.max(0, archivedSeconds),
+    sessionSeconds = 0,
+    endedSessions = 0;
   for (const event of events) {
     const day = localDay(event.at);
     if (event.name === "session_started") {
       days.add(day);
       sessions++;
+    }
+    if (event.name === "session_ended") {
+      sessionSeconds += event.seconds ?? 0;
+      endedSessions++;
     }
     if (event.name === "active_second") seconds++;
     if (event.name === "reading_time") seconds += event.seconds ?? 0;
@@ -66,6 +72,9 @@ export function readingStats(
     uniqueViews: viewed.size,
     week,
     categories: [...categories].sort((a, b) => b[1] - a[1]),
+    averageSessionSeconds: endedSessions
+      ? Math.round(sessionSeconds / endedSessions)
+      : null,
     retention: [1, 7, 30].map((offset) => ({
       offset,
       value: today < first + offset ? null : days.has(first + offset),

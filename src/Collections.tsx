@@ -19,6 +19,10 @@ export function CollectionEditor({
   const [name, setName] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
+  const [lastDeleted, setLastDeleted] = useState<{
+    collection: Collection;
+    index: number;
+  } | null>(null);
   const saved = useStore((s) => s.saved);
   const act = useStore((s) => s.act);
   function saveCard() {
@@ -42,13 +46,40 @@ export function CollectionEditor({
     setEditing(null);
   }
   function remove(name: string) {
+    const index = collections.findIndex((collection) => collection.name === name);
+    if (index >= 0)
+      setLastDeleted({ collection: collections[index], index });
     update(collections.filter((collection) => collection.name !== name));
     if (active === name) select?.("");
     if (editing === name) setEditing(null);
   }
+  function undoDelete() {
+    if (!lastDeleted) return;
+    const next = [...collections];
+    const title = lastDeleted.collection.name;
+    const safeName = collections.some((c) => c.name === title)
+      ? title + " (восстановлена)"
+      : title;
+    next.splice(
+      Math.min(lastDeleted.index, next.length),
+      0,
+      { ...lastDeleted.collection, name: safeName },
+    );
+    update(next);
+    if (active === title) select?.(safeName);
+    setLastDeleted(null);
+  }
   return (
     <>
       <h2>{id ? "В какую коллекцию?" : "Коллекции"}</h2>
+      {lastDeleted && (
+        <div className="collection-undo" role="status">
+          Коллекция «{lastDeleted.collection.name}» удалена.
+          <button type="button" className="pill" onClick={undoDelete}>
+            Вернуть
+          </button>
+        </div>
+      )}
       {collections.map((c) => (
         <div className="collection-row" key={c.name}>
           {editing === c.name ? (

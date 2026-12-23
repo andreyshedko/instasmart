@@ -15,8 +15,12 @@ for(const card of cards){
 }
 await mkdir('dist/admin',{recursive:true})
 await writeFile('dist/admin/index.html',template.replace(/<title>.*?<\/title>/,'<title>Админ-панель · Любопытно</title>').replace('</head>','<meta name="robots" content="noindex"/></head>'))
+await mkdir('dist/privacy',{recursive:true})
+await writeFile('dist/privacy/index.html',template.replace(/<title>.*?<\/title>/,'<title>Политика конфиденциальности · Любопытно</title>'))
+await mkdir('dist/terms',{recursive:true})
+await writeFile('dist/terms/index.html',template.replace(/<title>.*?<\/title>/,'<title>Условия использования · Любопытно</title>'))
 const assets=(await readdir('dist/assets')).map(file=>'/assets/'+file)
-const urls=['/','/admin/',...cardUrls,'/manifest.json','/icon.svg','/icon-180.png','/icon-192.png','/icon-512.png',...assets]
+const urls=['/','/admin/','/privacy/','/terms/',...cardUrls,'/manifest.json','/icon.svg','/icon-180.png','/icon-192.png','/icon-512.png',...assets]
 const version=createHash('sha256').update(JSON.stringify(urls)+template).digest('hex').slice(0,12)
 await writeFile('dist/sw.js',`
 const cacheName='curious-${version}';

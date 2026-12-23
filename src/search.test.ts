@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cards } from "./catalog";
-import { matchesQuery, normalizeSearch } from "./search";
+import { highlightParts, matchesQuery, normalizeSearch } from "./search";
 
 describe("Поиск по карточкам", () => {
   it("нормализует регистр, ё и пробелы", () => {
@@ -13,6 +13,15 @@ describe("Поиск по карточкам", () => {
     const withYo = cards.find((c) => c.title.includes("Венере"))!;
     expect(matchesQuery(withYo, "венере")).toBe(true);
     expect(matchesQuery(withYo, "венерический")).toBe(false);
+  });
+  it("подсвечивает совпадения и учитывает е/ё", () => {
+    const parts = highlightParts("На Венере год проходит быстрее", "венере год");
+    expect(parts.filter((part) => part.match).map((part) => part.text)).toEqual([
+      "Венере",
+      "год",
+    ]);
+    expect(highlightParts("Всё страньше", "все").some((part) => part.match)).toBe(true);
+    expect(highlightParts("Текст", "")).toEqual([{ text: "Текст", match: false }]);
   });
   it("ищет по нескольким словам и тегам", () => {
     const venus = cards.find((card) => card.id === "venus")!;

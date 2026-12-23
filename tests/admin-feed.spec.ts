@@ -39,7 +39,13 @@ test("админка: карточку можно создать, отредак
     "Тестовая карточка из локальной админки",
   );
   await page.getByRole("button", { name: "Поделиться", exact: true }).first().click();
-  await expect(page.getByRole("dialog").getByText(/локального источника/)).toBeVisible();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("button", { name: "Сохранить картинку" })).toBeVisible();
+  const [imageDownload] = await Promise.all([
+    page.waitForEvent("download"),
+    dialog.getByRole("button", { name: "Сохранить картинку" }).click(),
+  ]);
+  expect(imageDownload.suggestedFilename()).toBe("admin-test-card-1920.png");
   await page.getByRole("button", { name: "Закрыть" }).click();
 
   await page.goto(root + "/admin");

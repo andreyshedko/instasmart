@@ -44,6 +44,20 @@ it("считает просмотры, сохранения, распростр�
   expect(stats.retention.map((r) => r.value)).toEqual([null, null, null]);
 });
 
+it("считает среднюю длительность завершённых сессий", () => {
+  const now = Date.now();
+  const stats = readingStats(
+    [
+      { at: now, id: "", name: "session_started" },
+      { at: now, id: "", name: "session_ended", seconds: 90 },
+      { at: now, id: "", name: "session_ended", seconds: 30 },
+    ],
+    now,
+  );
+  expect(stats.averageSessionSeconds).toBe(60);
+  expect(readingStats([], now).averageSessionSeconds).toBeNull();
+});
+
 it("учитывает секунды чтения, вытесненные при ротации событий", () => {
   const stats = readingStats(
     [{ at: Date.now(), id: "venus", name: "reading_time", seconds: 15 }],

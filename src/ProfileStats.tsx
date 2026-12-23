@@ -71,6 +71,12 @@ export function ProfileStats() {
           {stats.shares}.
         </p>
         <p>
+          Средняя длительность сессии:{" "}
+          {stats.averageSessionSeconds === null
+            ? "пока нет завершённых сессий"
+            : Math.max(1, Math.round(stats.averageSessionSeconds / 60)) + " мин."}
+        </p>
+        <p>
           Доля сохранений:{" "}
           {stats.views ? Math.round((stats.saves / stats.views) * 100) : 0}%
           открытий. Доля распространений:{" "}

@@ -38,6 +38,10 @@ test("коллекцию можно переименовать и удалить
   await page.getByRole("button", { name: "Создать коллекцию" }).click();
   await dialog.getByRole("button", { name: "Удалить Важное" }).click();
   await expect(dialog.getByRole("button", { name: "Переименовать Важное" })).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Вернуть" }).click();
+  await expect(dialog.getByRole("button", { name: "Переименовать Важное" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Удалить Важное" }).click();
+  await expect(dialog.getByRole("button", { name: "Переименовать Важное" })).toHaveCount(0);
   await dialog.getByRole("button", { name: "Закрыть" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Важное", exact: true })).toHaveCount(0);

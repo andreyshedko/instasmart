@@ -178,13 +178,49 @@ export const useStore = create<State>((set, get) => ({
 export const localAnalytics: AnalyticsProvider = {
   track: (name, id, seconds) => useStore.getState().act(name, id, seconds),
 };
+const syncedKeys = [
+  "collections",
+  "preferred",
+  "resetAt",
+  "saved",
+  "liked",
+  "seen",
+  "hidden",
+  "events",
+  "archivedSeconds",
+  "theme",
+  "size",
+  "repeats",
+] as const;
+let applyingRemote = false;
+const syncChannel =
+  typeof window !== "undefined" && typeof BroadcastChannel !== "undefined"
+    ? new BroadcastChannel("curious-sync")
+    : null;
+if (syncChannel) {
+  syncChannel.onmessage = (event: MessageEvent) => {
+    const patch = event.data?.patch as Partial<State> | undefined;
+    if (event.data?.type !== "profile" || !patch) return;
+    applyingRemote = true;
+    useStore.setState(patch);
+    applyingRemote = false;
+  };
+}
 useStore.subscribe((state, previous) => {
+  if (applyingRemote) return;
   if (state.size !== previous.size) {
     try {
       localStorage.setItem(sizeKey, String(state.size));
     } catch {
       /* IndexedDB is the fallback. */
     }
+  }
+  if (state.ready && syncChannel) {
+    const patch: Record<string, unknown> = {};
+    for (const key of syncedKeys)
+      if (state[key] !== previous[key]) patch[key] = state[key];
+    if (Object.keys(patch).length)
+      syncChannel.postMessage({ type: "profile", patch });
   }
   if (!state.ready || !db) return;
   if (state.collections !== previous.collections || state.saved !== previous.saved) {
