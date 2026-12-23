@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { AdminServerPanel } from "./AdminServerPanel";
+import { exportAnalytics } from "./analyticsExport";
+import { useStore } from "./store";
 import { api, getToken, githubStartUrl, setToken, serverEnabled, type ApiUser } from "./api";
 import { currentUser, notifyAuthChange, onAuthChange } from "./cloudSync";
 import {
@@ -277,6 +279,37 @@ function formatTime(value?: number) {
     hour: "2-digit",
     minute: "2-digit",
   }).format(new Date(value));
+}
+
+function AdminAnalyticsExport() {
+  const events = useStore((state) => state.events);
+  return (
+    <article className="admin-card">
+      <h2><FileJson size={20} /> Аналитика устройства</h2>
+      <p>
+        Технический экспорт локальных событий для разработчиков и исследований.
+        Обычному пользователю этот раздел не показывается. Событий: {events.length}.
+      </p>
+      <div className="admin-form-actions">
+        <button
+          type="button"
+          className="admin-primary"
+          disabled={!events.length}
+          onClick={() => exportAnalytics(events, false)}
+        >
+          <Download size={16} /> Экспорт аналитики JSON
+        </button>
+        <button
+          type="button"
+          className="admin-primary"
+          disabled={!events.length}
+          onClick={() => exportAnalytics(events, true)}
+        >
+          <Download size={16} /> Экспорт CSV
+        </button>
+      </div>
+    </article>
+  );
 }
 
 export default function AdminApp() {
@@ -1229,6 +1262,7 @@ export default function AdminApp() {
                 </label>
               </div>
             </article>
+            <AdminAnalyticsExport />
             <article className="admin-card">
               <h2><CheckCircle2 size={20} /> Локальные данные</h2>
               <p>

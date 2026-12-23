@@ -363,25 +363,6 @@ function App() {
     s.act("hidden", active.id);
     next(1);
   };
-  const exportData = (csv = false) => {
-    const data = csv
-      ? "name,id,at,seconds\n" +
-        s.events
-          .map((e) =>
-            [e.name, e.id, e.at, e.seconds ?? ""]
-              .map((v) => '"' + String(v).replaceAll('"', '""') + '"')
-              .join(","),
-          )
-          .join("\n")
-      : JSON.stringify(s.events, null, 2);
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(
-      new Blob([data], { type: csv ? "text/csv" : "application/json" }),
-    );
-    a.download = "curious-events." + (csv ? "csv" : "json");
-    a.click();
-    URL.revokeObjectURL(a.href);
-  };
   const exportProfile = () => {
     const data = JSON.stringify(
       createProfileBackup(profileSnapshot(useStore.getState())),
@@ -620,12 +601,6 @@ function App() {
                       <ArrowUpRight />
                     </button>
                   ))}
-                <button className="pill" onClick={() => exportData()}>
-                  Экспорт аналитики JSON
-                </button>
-                <button className="pill" onClick={() => exportData(true)}>
-                  Экспорт CSV
-                </button>
                 <button className="pill" onClick={exportProfile}>
                   Экспорт профиля JSON
                 </button>

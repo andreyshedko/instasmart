@@ -71,12 +71,14 @@ test("поделиться: ссылка, Telegram и PNG, копировани�
   );
 });
 
-test("экспорт аналитики JSON и CSV скачивает события", async ({ page }) => {
+test("экспорт аналитики JSON и CSV доступен в админке", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(root + "/card/venus");
   await expect(page.locator("[data-current=true] h1")).toContainText("Венере");
   await page.getByRole("button", { name: "Сохранить", exact: true }).click();
-  await page.getByRole("navigation").getByRole("button", { name: "Профиль" }).click();
+  await page.waitForTimeout(400);
+  await page.goto(root + "/admin");
+  await page.getByRole("tab", { name: "Импорт и экспорт" }).click();
   const [json] = await Promise.all([
     page.waitForEvent("download"),
     page.getByRole("button", { name: "Экспорт аналитики JSON" }).click(),
