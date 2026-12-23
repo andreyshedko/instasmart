@@ -108,7 +108,7 @@ export function githubStartUrl(redirect = "/admin") {
 export const api = {
   health: () => apiRequest<{ ok: boolean }>("/api/health", { auth: false, timeoutMs: 3000 }),
   githubStatus: () =>
-    apiRequest<{ enabled: boolean }>("/api/auth/github/status", {
+    apiRequest<{ enabled: boolean; callbackUrl?: string }>("/api/auth/github/status", {
       auth: false,
       timeoutMs: 5000,
     }),

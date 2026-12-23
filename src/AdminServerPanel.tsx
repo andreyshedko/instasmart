@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Bell, CloudUpload, Database, LogIn, LogOut, RefreshCw } from "lucide-react";
-import { api, ApiError, getToken, setToken, type ApiUser } from "./api";
+import { api, getToken, githubStartUrl, serverEnabled, setToken, type ApiUser } from "./api";
 import { notifyAuthChange } from "./cloudSync";
 import { readAdminContent, readFeedCache } from "./localContent";
 import { readFeedSources } from "./feed";
@@ -24,8 +24,6 @@ interface ErrorRow {
 
 export function AdminServerPanel() {
   const [user, setUser] = useState<ApiUser | null>(null);
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
   const [stats, setStats] = useState<Stats | null>(null);
@@ -50,23 +48,6 @@ export function AdminServerPanel() {
     if (!getToken()) return;
     void load().catch(() => undefined);
   }, []);
-
-  async function signIn() {
-    setBusy("login");
-    setMessage("");
-    try {
-      const result = await api.login(email.trim(), password);
-      setToken(result.token);
-      notifyAuthChange();
-      setPassword("");
-      await load();
-      setMessage("Вход выполнен");
-    } catch (error) {
-      setMessage(error instanceof ApiError ? error.message : "Не удалось войти");
-    } finally {
-      setBusy("");
-    }
-  }
 
   async function signOut() {
     try {
@@ -183,44 +164,25 @@ export function AdminServerPanel() {
         продолжает работать офлайн.
       </div>
       {!user && (
-        <form
-          className="admin-form"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void signIn();
-          }}
-        >
+        <div className="admin-form">
           <div className="admin-form-head">
             <h2>Вход администратора</h2>
           </div>
-          <div className="admin-grid">
-            <label>
-              <span>Email</span>
-              <input
-                type="email"
-                autoComplete="email"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                required
-              />
-            </label>
-            <label>
-              <span>Пароль</span>
-              <input
-                type="password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                required
-              />
-            </label>
-          </div>
-          <div className="admin-form-actions">
-            <button type="submit" className="admin-primary" disabled={busy === "login"}>
-              <LogIn size={16} /> {busy === "login" ? "Входим…" : "Войти"}
-            </button>
-          </div>
-        </form>
+          {serverEnabled() ? (
+            <>
+              <p className="admin-muted">
+                Вход в серверную админку выполняется только через GitHub.
+              </p>
+              <a className="admin-primary github-login" href={githubStartUrl("/admin")}>
+                Войти через GitHub
+              </a>
+            </>
+          ) : (
+            <p className="admin-muted">
+              Сервер не подключён. Откройте админку на задеплоенном сайте с настроенным GitHub OAuth.
+            </p>
+          )}
+        </div>
       )}
       {user && (
         <>

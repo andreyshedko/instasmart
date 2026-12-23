@@ -1,7 +1,7 @@
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
 import { createPool, initDb } from "./db.mjs";
-import { createApp, ensureAdmin, ensureVapid } from "./index.mjs";
+import { createApp, ensureVapid } from "./index.mjs";
 
 const pool = createPool(process.env.TEST_DATABASE_URL || "postgres://localhost/lyubopytno_test");
 let server;
@@ -28,7 +28,10 @@ before(async () => {
   await pool.query(
     "TRUNCATE users RESTART IDENTITY CASCADE; TRUNCATE cards; TRUNCATE deleted_cards; TRUNCATE feed_sources; TRUNCATE push_subscriptions; TRUNCATE client_errors; TRUNCATE settings;",
   );
-  await ensureAdmin(pool, "admin@test.local", "admin12345");
+  process.env.GITHUB_CLIENT_ID = "client-id";
+  process.env.GITHUB_CLIENT_SECRET = "client-secret";
+  process.env.ADMIN_GITHUB_LOGINS = "alloweduser";
+  process.env.APP_URL = "http://admin.test";
   const vapid = await ensureVapid(pool);
   const githubFetch = async (url, options = {}) => {
     const target = String(url);
@@ -54,6 +57,13 @@ before(async () => {
     server = app.listen(0, "127.0.0.1", resolve);
   });
   base = "http://127.0.0.1:" + server.address().port;
+  const start = await fetch(base + "/api/auth/github/start", { redirect: "manual" });
+  const state = new URL(start.headers.get("location")).searchParams.get("state");
+  const callback = await fetch(
+    base + "/api/auth/github/callback?code=good&state=" + state,
+    { redirect: "manual" },
+  );
+  adminToken = decodeURIComponent(callback.headers.get("location").split("token=")[1]);
 });
 
 after(async () => {
@@ -139,14 +149,6 @@ test("регистрация, вход, профиль и синхронизац
 });
 
 test("админ: карточки, источники, динамические OG и PNG", async () => {
-  const login = await api("/api/auth/login", {
-    method: "POST",
-    body: { email: "admin@test.local", password: "admin12345" },
-  });
-  assert.equal(login.status, 200);
-  adminToken = login.data.token;
-  assert.equal(login.data.user.role, "admin");
-
   const forbidden = await api("/api/admin/cards", { token: userToken });
   assert.equal(forbidden.status, 403);
 
@@ -255,6 +257,7 @@ test("вход в админку через GitHub OAuth с allowlist", async ()
   process.env.APP_URL = "http://admin.test";
   const status = await api("/api/auth/github/status");
   assert.equal(status.data.enabled, true);
+  assert.equal(status.data.callbackUrl, "http://admin.test/api/auth/github/callback");
 
   const start = await fetch(base + "/api/auth/github/start?redirect=/admin", {
     redirect: "manual",

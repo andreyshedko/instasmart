@@ -20,7 +20,7 @@ createdb lyubopytno
 npm run server
 ```
 
-Сервер на `http://localhost:8787` отдаёт API, собранный фронтенд (`dist`), динамические страницы `/card/<id>` с Open Graph и PNG `/share/<id>-<height>.png` для серверных карточек. Администратор создаётся из `ADMIN_EMAIL` / `ADMIN_PASSWORD` (по умолчанию `admin@lyubopytno.local` / `admin12345` — обязательно смените пароль в production). Для разработки с отдельным Vite:
+Сервер на `http://localhost:8787` отдаёт API, собранный фронтенд (`dist`), динамические страницы `/card/<id>` с Open Graph и PNG `/share/<id>-<height>.png` для серверных карточек. Администратор входит в `/admin` только через GitHub OAuth: задайте `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` и `ADMIN_GITHUB_LOGINS`. Парольный вход для аккаунтов с ролью `admin` отключён. Для разработки с отдельным Vite:
 
 ```sh
 VITE_API_URL=http://localhost:8787 npm run dev
@@ -34,9 +34,9 @@ VITE_API_URL=http://localhost:8787 npm run dev
 
 1. Импортируйте репозиторий в Vercel (Framework Preset: Vite; команда сборки и `dist` уже заданы в `vercel.json`).
 2. Подключите Postgres (Vercel Postgres / Neon или другой провайдер) и задайте `DATABASE_URL` (поддерживается также `POSTGRES_URL` / `POSTGRES_PRISMA_URL`).
-3. Добавьте переменные окружения: `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `APP_URL`, при необходимости `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `VITE_APP_URL`.
-4. Задеплойте. При первом запросе к API таблицы создаются автоматически, администратор — из `ADMIN_EMAIL` / `ADMIN_PASSWORD`.
-5. Админка: `https://<project>.vercel.app/admin`. На Vercel сборка получает `VERCEL=1`, поэтому фронтенд автоматически включает same-origin API и экран входа администратора; без входа серверные разделы недоступны.
+3. Добавьте переменные окружения: `APP_URL`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `ADMIN_GITHUB_LOGINS`, при необходимости `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `VITE_APP_URL`.
+4. Задеплойте. При первом запросе к API таблицы создаются автоматически; администратор создаётся при первом входе через GitHub, если логин входит в `ADMIN_GITHUB_LOGINS`.
+5. Админка: `https://<project>.vercel.app/admin`. На Vercel сборка получает `VERCEL=1`, поэтому фронтенд автоматически включает same-origin API и экран входа через GitHub; парольного входа администратора нет. В GitHub OAuth App укажите Authorization callback URL `https://<project>.vercel.app/api/auth/github/callback` — точный адрес также показывается на экране входа и в `/api/auth/github/status`.
 
 Через CLI: `npx vercel --prod` (потребуется вход в аккаунт Vercel). Ограничение serverless-режима: статические страницы 132 базовых карточек и `/api/*` работают, а динамические `/card/<id>` с серверной OG-генерацией для карточек, добавленных через сервер, обслуживает только `npm run server` — на Vercel они доступны как SPA-маршрут без статического HTML, если не добавить отдельный rewrite/генерацию.
 
@@ -120,7 +120,7 @@ npx vite preview --host 0.0.0.0
 
 ## Перед публичным запуском
 
-- Задать production-адрес `VITE_APP_URL`, `DATABASE_URL`, сменить `ADMIN_PASSWORD`, настроить `VAPID_*` и HTTPS; собрать проект и проверить PWA-установку, офлайн и Open Graph на реальном домене.
+- Задать production-адрес `VITE_APP_URL`, `DATABASE_URL`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `ADMIN_GITHUB_LOGINS`, настроить `VAPID_*` и HTTPS; собрать проект и проверить PWA-установку, офлайн и Open Graph на реальном домене.
 - Собрать и подписать нативные приложения в Xcode/Android Studio, подготовить store-ассеты и пройти проверки магазинов.
 - Пройти физический iPhone (Safari, VoiceOver, увеличенный системный шрифт) и Android.
 - Провести выборочную финальную редакционную вычитку всех 132 карточек после ручной проверки 4 источников с антибот-защитой.

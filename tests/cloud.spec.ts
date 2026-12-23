@@ -78,14 +78,10 @@ test("ошибки клиента отправляются на сервер м�
 test("админка: серверная вкладка показывает статистику, ошибки и push", async ({
   page,
 }) => {
-  await mockPublicApi(page);
-  await page.route("**/api/auth/login", async (route) => {
-    if (route.request().method() !== "POST") return route.fallback();
-    await json(route, {
-      token: "admin-token",
-      user: { id: "2", email: "admin@example.com", role: "admin" },
-    });
+  await page.addInitScript(() => {
+    localStorage.setItem("curious.sessionToken", "admin-token");
   });
+  await mockPublicApi(page);
   await page.route("**/api/auth/me", (route) =>
     json(route, { user: { id: "2", email: "admin@example.com", role: "admin" } }),
   );
@@ -117,9 +113,6 @@ test("админка: серверная вкладка показывает с�
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(root + "/admin");
   await page.getByRole("tab", { name: "Сервер" }).click();
-  await page.getByLabel("Email").fill("admin@example.com");
-  await page.getByLabel("Пароль").fill("admin12345");
-  await page.getByRole("button", { name: "Войти" }).click();
   await expect(page.locator(".admin-card").first()).toContainText("Пользователей: 3");
   await expect(page.locator(".admin-card").last()).toContainText("Ошибка из мобильного клиента");
   await page.getByRole("button", { name: "Тестовое push-уведомление" }).click();
@@ -141,7 +134,12 @@ test("серверная админка: вход через GitHub и токе�
     (window as unknown as { __CURIOUS_API__?: boolean }).__CURIOUS_API__ = true;
   });
   await mockPublicApi(page);
-  await page.route("**/api/auth/github/status", (route) => json(route, { enabled: true }));
+  await page.route("**/api/auth/github/status", (route) =>
+    json(route, {
+      enabled: true,
+      callbackUrl: "https://instasmart.vercel.app/api/auth/github/callback",
+    }),
+  );
   await page.route("**/api/auth/me", (route) => {
     const auth = route.request().headers().authorization ?? "";
     if (auth === "Bearer github-session-token")
@@ -162,6 +160,8 @@ test("серверная админка: вход через GitHub и токе�
     "/api/auth/github/start?redirect=%2Fadmin",
   );
   await expect(page.getByRole("heading", { name: "Вход в админку" })).toBeVisible();
+  await expect(page.getByLabel("Email администратора")).toHaveCount(0);
+  await expect(page.getByText(/Callback URL GitHub OAuth App/)).toBeVisible();
 
   await page.goto(root + "/admin#token=github-session-token");
   await page.reload();

@@ -30,20 +30,6 @@ function validEmail(email) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length <= 254;
 }
 
-export async function ensureAdmin(pool, email, password) {
-  const normalized = normalizeEmail(email);
-  const existing = await pool.query("SELECT id FROM users WHERE email = $1", [normalized]);
-  if (existing.rows.length) {
-    await pool.query("UPDATE users SET role = 'admin' WHERE id = $1", [existing.rows[0].id]);
-    return existing.rows[0].id;
-  }
-  const result = await pool.query(
-    "INSERT INTO users (email, password_hash, role) VALUES ($1, $2, 'admin') RETURNING id",
-    [normalized, hashPassword(password)],
-  );
-  return result.rows[0].id;
-}
-
 export async function ensureVapid(pool) {
   const readSetting = async (key) => {
     const result = await pool.query("SELECT value FROM settings WHERE key = $1", [key]);
@@ -99,9 +85,13 @@ export function createApp({ pool, vapid, githubFetch }) {
     return (process.env.APP_URL || `${req.protocol}://${req.get("host")}`).replace(/\/$/, "");
   }
   function githubConfig() {
+    const rawClientId = (process.env.GITHUB_CLIENT_ID || "").trim();
+    const rawSecret = (process.env.GITHUB_CLIENT_SECRET || "").trim();
+    const clientId = /^your_/i.test(rawClientId) ? "" : rawClientId;
+    const clientSecret = /^your_/i.test(rawSecret) ? "" : rawSecret;
     return {
-      clientId: process.env.GITHUB_CLIENT_ID || "",
-      clientSecret: process.env.GITHUB_CLIENT_SECRET || "",
+      clientId,
+      clientSecret,
       allowed: (process.env.ADMIN_GITHUB_LOGINS || process.env.GITHUB_ADMIN_USERS || "")
         .split(",")
         .map((login) => login.trim().toLowerCase())
@@ -158,10 +148,14 @@ export function createApp({ pool, vapid, githubFetch }) {
     }
   });
 
-  app.get("/api/auth/github/status", (_req, res) => {
+  app.get("/api/auth/github/status", (req, res) => {
     const cfg = githubConfig();
+    const callbackUrl =
+      process.env.GITHUB_CALLBACK_URL || appOrigin(req) + "/api/auth/github/callback";
     res.json({
       enabled: Boolean(cfg.clientId && cfg.clientSecret && cfg.allowed.length),
+      callbackUrl,
+      allowedUsers: cfg.allowed.length,
     });
   });
 
@@ -325,6 +319,8 @@ export function createApp({ pool, vapid, githubFetch }) {
       const user = found.rows[0];
       if (!user || !verifyPassword(password, user.password_hash))
         return res.status(401).json({ error: "Неверный email или пароль" });
+      if (user.role === "admin")
+        return res.status(403).json({ error: "Администратор входит через GitHub" });
       const token = await createSession(pool, user.id);
       res.json({ token, user: { id: String(user.id), email: user.email, role: user.role } });
     } catch (error) {
@@ -715,19 +711,12 @@ export function createApp({ pool, vapid, githubFetch }) {
 async function main() {
   const pool = createPool();
   await initDb(pool);
-  await ensureAdmin(
-    pool,
-    process.env.ADMIN_EMAIL || "admin@lyubopytno.local",
-    process.env.ADMIN_PASSWORD || "admin12345",
-  );
   const vapid = await ensureVapid(pool);
   const app = createApp({ pool, vapid });
   const port = Number(process.env.PORT || 8787);
   app.listen(port, () => {
     console.log(`API «Любопытно» запущен на http://localhost:${port}`);
-    console.log(
-      `Админ: ${process.env.ADMIN_EMAIL || "admin@lyubopytno.local"} (пароль из ADMIN_PASSWORD, по умолчанию admin12345)`,
-    );
+    console.log("Вход в админку: через GitHub OAuth (/admin), задайте GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET и ADMIN_GITHUB_LOGINS");
   });
 }
 
