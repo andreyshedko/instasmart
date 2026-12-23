@@ -1,0 +1,52 @@
+import { Resvg } from "@resvg/resvg-js";
+import { fileURLToPath } from "node:url";
+
+const fontFiles = ["Manrope-Regular.ttf", "Manrope-Bold.ttf", "Literata-Italic.ttf"].map(
+  (name) => fileURLToPath(new URL("../scripts/fonts/" + name, import.meta.url)),
+);
+const colors = {
+  peach: "#eee4d5",
+  blue: "#dce7e9",
+  green: "#e2e8d4",
+  rose: "#efdfda",
+  sand: "#e8dfc7",
+  lavender: "#e6dfeb",
+};
+const escape = (value) =>
+  String(value).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[c]);
+
+function wrap(text, limit) {
+  const lines = [""];
+  for (const word of String(text).split(/\s+/)) {
+    const current = lines.at(-1);
+    if (current.length && current.length + word.length + 1 > limit) lines.push(word);
+    else lines[lines.length - 1] = [current, word].filter(Boolean).join(" ");
+  }
+  return lines;
+}
+
+export function renderSharePng(card, height = 1920, origin = "http://localhost:5173") {
+  let y = height === 1920 ? 720 : 410;
+  const textBlock = (value, width, size, leading, bold = false) =>
+    wrap(value, width)
+      .map((line) => {
+        y += leading;
+        return `<text x="72" y="${y}" font-size="${size}" font-weight="${bold ? "700" : "400"}">${escape(line)}</text>`;
+      })
+      .join("");
+  let host = origin;
+  try {
+    host = new URL(origin).host;
+  } catch {
+    /* keep raw */
+  }
+  const legend = card.legend
+    ? `<text x="540" y="52" text-anchor="middle" font-size="70" font-family="Literata" font-style="italic">${escape(card.legend)}</text>`
+    : `<text x="540" y="52" text-anchor="middle" font-size="88" font-family="Literata" font-style="italic">${escape(card.category)}</text>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="${height}" font-family="Manrope" fill="#29392f"><rect width="100%" height="100%" fill="${colors[card.color] ?? colors.peach}"/><text x="72" y="100" font-size="36">${escape(card.category)}</text><g transform="translate(0 ${y * 0.62})">${legend}</g>${textBlock(card.title, 23, 60, 74, true)}${textBlock(card.content, 44, 34, 52)}<text x="72" y="${height - 75}" font-size="30" font-weight="700">любопытно.</text><text x="1008" y="${height - 75}" text-anchor="end" font-size="25">${escape(host)}</text></svg>`;
+  return new Resvg(svg, {
+    font: { fontFiles, loadSystemFonts: false, defaultFontFamily: "Manrope" },
+  })
+    .render()
+    .asPng();
+}

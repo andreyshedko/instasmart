@@ -36,6 +36,10 @@ import { ErrorBoundary } from "./ErrorBoundary";
 import { useServiceWorkerUpdate } from "./useServiceWorkerUpdate";
 import LegalPage from "./LegalPage";
 import { downloadCardImage } from "./cardImage";
+import { AccountPanel } from "./AccountPanel";
+import { startCloudAutoSync } from "./cloudSync";
+import { refreshServerContent } from "./serverContent";
+import { initMonitoring, reportError } from "./monitoring";
 import "./style.css";
 import { topics, catalog } from "./catalog";
 import {CollectionEditor} from "./Collections";
@@ -49,6 +53,8 @@ import { ReadingDeck, type DeckNavigation } from "./ReadingDeck";
 
 const AdminApp = React.lazy(() => import("./admin"));
 applyLocalContent();
+startCloudAutoSync();
+initMonitoring();
 
 function Highlight({ text, query }: { text: string; query: string }) {
   return (
@@ -87,6 +93,7 @@ function App() {
   };
   useEffect(() => {
     if (!s.ready) return;
+    void refreshServerContent();
     const id = location.pathname.split("/card/")[1]?.split("/")[0];
     if (id) {
       const i = cards.findIndex((c) => c.id === id);
@@ -236,7 +243,13 @@ function App() {
   useEffect(() => {
     const online = () => setFeedState("idle");
     window.addEventListener("online", online);
-    return () => window.removeEventListener("online", online);
+    const onContent = () => setFeedVersion((value) => value + 1);
+    window.addEventListener("curious-content-updated", onContent);
+    if (useStore.getState().ready) void refreshServerContent();
+    return () => {
+      window.removeEventListener("online", online);
+      window.removeEventListener("curious-content-updated", onContent);
+    };
   }, []);
   const next = (delta: number) => {
     const state = useStore.getState();
@@ -830,6 +843,7 @@ function App() {
               ) : modal === "settings" ? (
                 <>
                   <h2>Как вам удобно</h2>
+                  <AccountPanel />
                   <fieldset className="font-setting">
                     <legend>Размер текста</legend>
                     <div className="font-controls">

@@ -1,4 +1,5 @@
 import { Component, type ReactNode } from "react";
+import { reportError } from "./monitoring";
 
 export class ErrorBoundary extends Component<
   { children: ReactNode },
@@ -8,6 +9,13 @@ export class ErrorBoundary extends Component<
 
   static getDerivedStateFromError() {
     return { failed: true };
+  }
+
+  componentDidCatch(error: Error, info: { componentStack?: string | null }) {
+    reportError(error, {
+      kind: "react-boundary",
+      componentStack: info.componentStack ?? "",
+    });
   }
 
   render() {

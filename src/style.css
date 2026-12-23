@@ -389,3 +389,12 @@ mark {
   border-radius: 3px;
   padding: 0 1px;
 }
+
+/* Account, push and install panel */
+.account-panel { display: grid; gap: 10px; margin: 10px 0 22px; }
+.account-panel h3 { display: flex; align-items: center; gap: 8px; margin: 18px 0 2px; font-size: 1.05rem; }
+.account-status { font-size: .9rem !important; line-height: 1.5; color: var(--caption); margin: 0 !important; }
+.account-form { display: grid; gap: 8px; }
+.account-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.account-actions .pill { margin: 0; }
+.account-message { font-size: .88rem; line-height: 1.45; padding: 9px 12px; border-radius: 9px; background: var(--surface); color: var(--surface-ink); margin: 4px 0 0; }

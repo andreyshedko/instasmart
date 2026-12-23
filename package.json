@@ -12,16 +12,28 @@
     "prebuild": "node scripts/validate.mjs && node scripts/assets.mjs",
     "budget": "node scripts/budget.mjs",
     "check:links": "node scripts/check-links.mjs",
-    "test:visual": "playwright test tests/visual.spec.ts"
+    "test:visual": "playwright test tests/visual.spec.ts",
+    "cap:sync": "npm run build && npx cap sync",
+    "cap:ios": "npm run cap:sync && npx cap open ios",
+    "cap:android": "npm run cap:sync && npx cap open android",
+    "server": "node server/index.mjs",
+    "test:api": "node --test server/api.test.mjs"
   },
   "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/cli": "^8.7.2",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/ios": "^9.2.1",
     "@fontsource-variable/literata": "^5.3.1",
     "@fontsource-variable/manrope": "^5.3.2",
+    "express": "^5.3.0",
     "idb": "^8.0.4",
     "lucide-react": "^1.94.0",
     "motion": "^15.0.3",
+    "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "web-push": "^4.0.0",
     "zustand": "^5.1.0"
   },
   "devDependencies": {

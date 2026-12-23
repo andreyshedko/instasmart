@@ -20,7 +20,7 @@ await writeFile('dist/privacy/index.html',template.replace(/<title>.*?<\/title>/
 await mkdir('dist/terms',{recursive:true})
 await writeFile('dist/terms/index.html',template.replace(/<title>.*?<\/title>/,'<title>Условия использования · Любопытно</title>'))
 const assets=(await readdir('dist/assets')).map(file=>'/assets/'+file)
-const urls=['/','/admin/','/privacy/','/terms/',...cardUrls,'/manifest.json','/icon.svg','/icon-180.png','/icon-192.png','/icon-512.png',...assets]
+const urls=['/','/admin/','/privacy/','/terms/',...cardUrls,'/manifest.json','/robots.txt','/icon.svg','/icon-180.png','/icon-192.png','/icon-512.png','/splash-1170x2532.png','/splash-1290x2796.png','/splash-1536x2048.png',...assets]
 const version=createHash('sha256').update(JSON.stringify(urls)+template).digest('hex').slice(0,12)
 await writeFile('dist/sw.js',`
 const cacheName='curious-${version}';
@@ -49,5 +49,26 @@ self.addEventListener('fetch',event=>{
       throw error
     }
   })())
+})
+self.addEventListener('push', event => {
+  let data = {}
+  try { data = event.data ? event.data.json() : {} } catch {}
+  const title = data.title || 'Любопытно'
+  const body = data.body || 'Новая идея уже ждёт в ленте'
+  event.waitUntil(self.registration.showNotification(title, { body, icon: '/icon-192.png', badge: '/icon-192.png', tag: 'curious-reminder', data: { url: data.url || '/' } }))
+})
+self.addEventListener('notificationclick', event => {
+  event.notification.close()
+  const target = (event.notification.data && event.notification.data.url) || '/'
+  event.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async list => {
+    for (const client of list) {
+      if (new URL(client.url).origin === location.origin) {
+        await client.focus()
+        if ('navigate' in client && target !== '/') client.navigate(target)
+        return
+      }
+    }
+    return clients.openWindow(target)
+  }))
 })
 `)

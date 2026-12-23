@@ -4,9 +4,12 @@
   "description": "Журнал коротких открытий: карточки об интересном, которые можно листать по одной.",
   "lang": "ru",
   "dir": "ltr",
+  "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait",
   "background_color": "#f6f5f0",
   "theme_color": "#f6f5f0",
   "categories": ["education", "news", "lifestyle"],
@@ -34,6 +37,38 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/screenshots/app-mobile.png",
+      "sizes": "390x844",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Лента карточек «Любопытно»"
+    },
+    {
+      "src": "/screenshots/app-desktop.png",
+      "sizes": "1440x900",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Лента на большом экране"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Открыть ленту",
+      "short_name": "Лента",
+      "description": "Продолжить читать карточки",
+      "url": "/",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Сохранённое",
+      "short_name": "Сохранённое",
+      "description": "Открыть сохранённые карточки",
+      "url": "/?page=saved",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     }
   ]
 }

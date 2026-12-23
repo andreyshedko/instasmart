@@ -1,0 +1,203 @@
+import type { RawContentCard } from "./content";
+import type { FeedSource } from "./feed";
+
+const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+const TOKEN_KEY = "curious.sessionToken";
+
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export function getToken() {
+  try {
+    return localStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setToken(token: string | null) {
+  try {
+    if (token) localStorage.setItem(TOKEN_KEY, token);
+    else localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    /* storage is optional */
+  }
+}
+
+declare global {
+  interface Window {
+    __CURIOUS_API__?: boolean;
+  }
+}
+
+export function serverEnabled() {
+  return (
+    Boolean(import.meta.env.VITE_API_URL) ||
+    (typeof window !== "undefined" && Boolean(window.__CURIOUS_API__))
+  );
+}
+
+export function apiConfigured() {
+  return serverEnabled();
+}
+
+export async function apiRequest<T>(
+  path: string,
+  options: {
+    method?: string;
+    body?: unknown;
+    auth?: boolean;
+    timeoutMs?: number;
+  } = {},
+): Promise<T> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? 8000);
+  const headers: Record<string, string> = { Accept: "application/json" };
+  if (options.body !== undefined) headers["Content-Type"] = "application/json";
+  const token = options.auth === false ? null : getToken();
+  if (token) headers.Authorization = "Bearer " + token;
+  let response: Response;
+  try {
+    response = await fetch(API_BASE + path, {
+      method: options.method ?? "GET",
+      headers,
+      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      signal: controller.signal,
+    });
+  } catch {
+    throw new ApiError("Сервер недоступен. Проверьте подключение.", 0);
+  } finally {
+    clearTimeout(timer);
+  }
+  const contentType = response.headers.get("content-type") || "";
+  if (!contentType.includes("application/json")) {
+    throw new ApiError("API не настроен или вернул неожиданный ответ.", response.status);
+  }
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new ApiError(
+      typeof data.error === "string" ? data.error : "Ошибка запроса (" + response.status + ")",
+      response.status,
+    );
+  }
+  return data as T;
+}
+
+export interface ApiUser {
+  id: string;
+  email: string;
+  role: "user" | "admin";
+}
+
+export const api = {
+  health: () => apiRequest<{ ok: boolean }>("/api/health", { auth: false, timeoutMs: 3000 }),
+  register: (email: string, password: string) =>
+    apiRequest<{ token: string; user: ApiUser }>("/api/auth/register", {
+      method: "POST",
+      body: { email, password },
+      auth: false,
+    }),
+  login: (email: string, password: string) =>
+    apiRequest<{ token: string; user: ApiUser }>("/api/auth/login", {
+      method: "POST",
+      body: { email, password },
+      auth: false,
+    }),
+  logout: () => apiRequest<{ ok: boolean }>("/api/auth/logout", { method: "POST" }),
+  me: () => apiRequest<{ user: ApiUser }>("/api/auth/me"),
+  getProfile: () =>
+    apiRequest<{ data: Record<string, unknown> | null; revision: number; updatedAt: string | null }>(
+      "/api/profile",
+    ),
+  putProfile: (data: unknown) =>
+    apiRequest<{ revision: number; updatedAt: string }>("/api/profile", {
+      method: "PUT",
+      body: { data },
+    }),
+  content: () =>
+    apiRequest<{ cards: RawContentCard[]; count: number; version: number }>("/api/content", {
+      auth: false,
+      timeoutMs: 5000,
+    }),
+  feedSources: () =>
+    apiRequest<FeedSource[]>("/api/feed-sources", { auth: false, timeoutMs: 5000 }),
+  postError: (payload: {
+    message: string;
+    stack?: string;
+    url?: string;
+    context?: Record<string, unknown>;
+  }) =>
+    apiRequest<{ ok: boolean }>("/api/errors", {
+      method: "POST",
+      body: { ...payload, url: payload.url ?? location.href },
+      timeoutMs: 4000,
+    }),
+  pushPublicKey: () => apiRequest<{ publicKey: string }>("/api/push/public-key", { auth: false }),
+  subscribePush: (subscription: PushSubscriptionJSON) =>
+    apiRequest<{ ok: boolean }>("/api/push/subscribe", {
+      method: "POST",
+      body: { subscription },
+    }),
+  adminStats: () =>
+    apiRequest<{
+      users: number;
+      pushSubscriptions: number;
+      clientErrors: number;
+      cardOverrides: number;
+      feedSources: number;
+      publishedCards: number;
+    }>("/api/admin/stats"),
+  adminCards: () =>
+    apiRequest<
+      Array<{
+        raw: RawContentCard;
+        origin: string;
+        deleted: boolean;
+        published: boolean;
+      }>
+    >("/api/admin/cards"),
+  adminSaveCard: (card: RawContentCard) =>
+    apiRequest<{ card: RawContentCard }>("/api/admin/cards/" + encodeURIComponent(card.id), {
+      method: "PUT",
+      body: card,
+    }),
+  adminDeleteCard: (id: string) =>
+    apiRequest<{ ok: boolean }>("/api/admin/cards/" + encodeURIComponent(id), {
+      method: "DELETE",
+    }),
+  adminRestoreCard: (id: string) =>
+    apiRequest<{ ok: boolean }>("/api/admin/cards/" + encodeURIComponent(id) + "/restore", {
+      method: "POST",
+    }),
+  adminSources: () => apiRequest<FeedSource[]>("/api/admin/sources"),
+  adminSaveSource: (source: FeedSource) =>
+    apiRequest<{ source: FeedSource }>("/api/admin/sources/" + encodeURIComponent(source.id), {
+      method: "PUT",
+      body: source,
+    }),
+  adminDeleteSource: (id: string) =>
+    apiRequest<{ ok: boolean }>("/api/admin/sources/" + encodeURIComponent(id), {
+      method: "DELETE",
+    }),
+  adminErrors: () =>
+    apiRequest<
+      Array<{
+        id: string;
+        message: string;
+        stack: string | null;
+        url: string | null;
+        user_agent: string | null;
+        created_at: string;
+      }>
+    >("/api/admin/errors"),
+  adminTestPush: (title?: string, body?: string) =>
+    apiRequest<{ sent: number; failed: number; total: number }>("/api/admin/push/test", {
+      method: "POST",
+      body: { title, body },
+    }),
+};

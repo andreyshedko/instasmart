@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Любопытно</string>
+    <string name="title_activity_main">Любопытно</string>
+    <string name="package_name">ru.lyubopytno.app</string>
+    <string name="custom_url_scheme">ru.lyubopytno.app</string>
+</resources>

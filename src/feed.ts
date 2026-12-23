@@ -2,6 +2,7 @@ import { CATEGORIES, estimateReadingSeconds, type RawContentCard } from "./conte
 import { cards } from "./catalog";
 import { sanitizeRawCard, type KnownCard } from "./ingest";
 import { appendFeedCache, type CachedFeedCard } from "./localContent";
+import { isDuplicateCard } from "./moderation";
 
 export type FeedOrder = "newest" | "oldest" | "shortest" | "random";
 
@@ -277,6 +278,11 @@ export async function fetchFeedSource(
   ];
   const seen = new Set(known.map((card) => card.id));
   const accepted: RawContentCard[] = [];
+  const existing = cards.map((card) => ({
+    id: card.id,
+    title: card.title,
+    content: card.content,
+  }));
   let rejected = 0;
   for (const item of list) {
     try {
@@ -285,9 +291,13 @@ export async function fetchFeedSource(
           ? { ...(item as Record<string, unknown>), category: source.category }
           : item;
       const clean = sanitizeRawCard(prepared, known, { trustSource: true });
-      if (seen.has(clean.id)) continue;
+      if (seen.has(clean.id) || isDuplicateCard(clean, existing)) {
+        if (!seen.has(clean.id)) rejected++;
+        continue;
+      }
       seen.add(clean.id);
       known.push({ id: clean.id, category: clean.category });
+      existing.push({ id: clean.id, title: clean.title, content: clean.content });
       accepted.push(clean);
     } catch {
       rejected++;

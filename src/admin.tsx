@@ -1,4 +1,5 @@
 import { useMemo, useState, type FormEvent } from "react";
+import { AdminServerPanel } from "./AdminServerPanel";
 import {
   ArrowLeft,
   CheckCircle2,
@@ -26,6 +27,7 @@ import {
   type VerificationStatus,
 } from "./content";
 import { sanitizeRawCard, type KnownCard } from "./ingest";
+import { isDuplicateCard } from "./moderation";
 import {
   clearFeedCache,
   deleteCatalogCard,
@@ -242,7 +244,7 @@ function formatTime(value?: number) {
 }
 
 export default function AdminApp() {
-  const [tab, setTab] = useState<"cards" | "sources" | "transfer">("cards");
+  const [tab, setTab] = useState<"cards" | "sources" | "server" | "transfer">("cards");
   const [revision, setRevision] = useState(0);
   const [message, setMessage] = useState("");
   const [query, setQuery] = useState("");
@@ -285,9 +287,13 @@ export default function AdminApp() {
         id: card.id,
         category: card.category,
       }));
-      const clean = sanitizeRawCard(formToRaw(cardForm), known, {
+      const rawForSave = formToRaw(cardForm);
+      const clean = sanitizeRawCard(rawForSave, known, {
         allowDraft: true,
       });
+      const existing = rows.map((row) => row.raw).filter((card) => card.id !== clean.id);
+      if (isDuplicateCard(clean, existing))
+        throw Error("Похожая карточка уже есть в каталоге (совпадает заголовок или текст)");
       upsertAdminCard(clean);
       setCardForm(null);
       setCardError("");
@@ -466,6 +472,14 @@ export default function AdminApp() {
           onClick={() => setTab("sources")}
         >
           Источники ленты <span>{enabledSources}/{sources.length}</span>
+        </button>
+        <button
+          role="tab"
+          aria-selected={tab === "server"}
+          className={tab === "server" ? "active" : ""}
+          onClick={() => setTab("server")}
+        >
+          Сервер
         </button>
         <button
           role="tab"
@@ -875,6 +889,8 @@ export default function AdminApp() {
           </div>
         </section>
       )}
+
+      {tab === "server" && <AdminServerPanel />}
 
       {tab === "transfer" && (
         <section className="admin-panel">

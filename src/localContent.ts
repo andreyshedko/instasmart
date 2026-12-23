@@ -4,6 +4,7 @@ import { sanitizeRawCard } from "./ingest";
 
 const ADMIN_KEY = "curious.adminContent";
 const FEED_KEY = "curious.feedCards";
+const REMOTE_KEY = "curious.remoteCards";
 
 export interface AdminContent {
   cards: RawContentCard[];
@@ -74,11 +75,52 @@ export function readFeedCache(): CachedFeedCard[] {
   );
 }
 
-/** Rebuilds the public in-memory catalog from base + admin edits + cached feed cards. */
+export function readRemoteCards(): RawContentCard[] | undefined {
+  const data = readJson<unknown>(REMOTE_KEY, null);
+  if (!Array.isArray(data) || !data.length) return undefined;
+  return data.filter(
+    (item): item is RawContentCard =>
+      typeof item === "object" && item !== null && !Array.isArray(item),
+  );
+}
+
+export function saveRemoteCards(list: RawContentCard[]) {
+  writeJson(REMOTE_KEY, list);
+  applyLocalContent();
+}
+
+export function clearRemoteCards() {
+  try {
+    storage()?.removeItem(REMOTE_KEY);
+  } catch {
+    /* ignore */
+  }
+  applyLocalContent();
+}
+
+/** Rebuilds the public in-memory catalog from base/server + admin edits + cached feed cards. */
 export function applyLocalContent() {
   const admin = readAdminContent();
   const deleted = new Set(admin.deleted);
-  const known: ContentCard[] = baseCards.filter((card) => !deleted.has(card.id));
+  let sourceBase: readonly ContentCard[] = baseCards;
+  const remoteRaw = readRemoteCards();
+  if (remoteRaw?.length) {
+    const remoteCards: ContentCard[] = [];
+    for (const raw of remoteRaw) {
+      try {
+        const clean = sanitizeRawCard(raw, remoteCards, { allowDraft: true });
+        if (clean.verificationStatus !== "verified") continue;
+        const normalized = normalizeCard(clean);
+        const index = remoteCards.findIndex((card) => card.id === normalized.id);
+        if (index >= 0) remoteCards[index] = normalized;
+        else remoteCards.push(normalized);
+      } catch {
+        /* skip malformed remote card */
+      }
+    }
+    if (remoteCards.length) sourceBase = remoteCards;
+  }
+  const known: ContentCard[] = sourceBase.filter((card) => !deleted.has(card.id));
   for (const raw of admin.cards) {
     try {
       const clean = sanitizeRawCard(raw, known, { allowDraft: true });

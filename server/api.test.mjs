@@ -1,0 +1,269 @@
+import test, { after, before } from "node:test";
+import assert from "node:assert/strict";
+import { createPool, initDb } from "./db.mjs";
+import { createApp, ensureAdmin, ensureVapid } from "./index.mjs";
+
+const pool = createPool(process.env.TEST_DATABASE_URL || "postgres://localhost/lyubopytno_test");
+let server;
+let base;
+let adminToken;
+let userToken;
+
+async function api(path, options = {}) {
+  const headers = { Accept: "application/json", ...(options.headers ?? {}) };
+  if (options.token) headers.Authorization = "Bearer " + options.token;
+  if (options.body !== undefined) headers["Content-Type"] = "application/json";
+  const response = await fetch(base + path, {
+    method: options.method ?? "GET",
+    headers,
+    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+  });
+  const type = response.headers.get("content-type") || "";
+  const data = type.includes("json") ? await response.json() : await response.text();
+  return { status: response.status, data, headers: response.headers };
+}
+
+before(async () => {
+  await initDb(pool);
+  await pool.query(
+    "TRUNCATE users RESTART IDENTITY CASCADE; TRUNCATE cards; TRUNCATE deleted_cards; TRUNCATE feed_sources; TRUNCATE push_subscriptions; TRUNCATE client_errors; TRUNCATE settings;",
+  );
+  await ensureAdmin(pool, "admin@test.local", "admin12345");
+  const vapid = await ensureVapid(pool);
+  const app = createApp({ pool, vapid });
+  await new Promise((resolve) => {
+    server = app.listen(0, "127.0.0.1", resolve);
+  });
+  base = "http://127.0.0.1:" + server.address().port;
+});
+
+after(async () => {
+  await new Promise((resolve) => server.close(resolve));
+  await pool.end();
+});
+
+test("health и публичный каталог", async () => {
+  const health = await api("/api/health");
+  assert.equal(health.status, 200);
+  assert.equal(health.data.ok, true);
+  const content = await api("/api/content");
+  assert.equal(content.status, 200);
+  assert.ok(content.data.count >= 132);
+  assert.ok(content.data.cards.every((card) => card.verificationStatus === "verified"));
+});
+
+test("регистрация, вход, профиль и синхронизация", async () => {
+  const short = await api("/api/auth/register", {
+    method: "POST",
+    body: { email: "u@test.local", password: "123" },
+  });
+  assert.equal(short.status, 400);
+
+  const registered = await api("/api/auth/register", {
+    method: "POST",
+    body: { email: "user@test.local", password: "password123" },
+  });
+  assert.equal(registered.status, 201);
+  userToken = registered.data.token;
+  assert.equal(registered.data.user.role, "user");
+
+  const duplicate = await api("/api/auth/register", {
+    method: "POST",
+    body: { email: "user@test.local", password: "password123" },
+  });
+  assert.equal(duplicate.status, 409);
+
+  const me = await api("/api/auth/me", { token: userToken });
+  assert.equal(me.data.user.email, "user@test.local");
+
+  const empty = await api("/api/profile", { token: userToken });
+  assert.equal(empty.data.revision, 0);
+
+  const saved = await api("/api/profile", {
+    method: "PUT",
+    token: userToken,
+    body: { data: { saved: ["venus"], theme: "dark" } },
+  });
+  assert.equal(saved.status, 200);
+  assert.equal(saved.data.revision, 1);
+
+  const updated = await api("/api/profile", {
+    method: "PUT",
+    token: userToken,
+    body: { data: { saved: ["venus", "mug"], theme: "dark" } },
+  });
+  assert.equal(updated.data.revision, 2);
+
+  const profile = await api("/api/profile", { token: userToken });
+  assert.equal(profile.data.revision, 2);
+  assert.deepEqual(profile.data.data.saved, ["venus", "mug"]);
+
+  const unauth = await api("/api/profile");
+  assert.equal(unauth.status, 401);
+
+  const logout = await api("/api/auth/logout", { method: "POST", token: userToken });
+  assert.equal(logout.status, 200);
+  const afterLogout = await api("/api/auth/me", { token: userToken });
+  assert.equal(afterLogout.status, 401);
+
+  const login = await api("/api/auth/login", {
+    method: "POST",
+    body: { email: "user@test.local", password: "password123" },
+  });
+  assert.equal(login.status, 200);
+  userToken = login.data.token;
+  const bad = await api("/api/auth/login", {
+    method: "POST",
+    body: { email: "user@test.local", password: "wrong-password" },
+  });
+  assert.equal(bad.status, 401);
+});
+
+test("админ: карточки, источники, динамические OG и PNG", async () => {
+  const login = await api("/api/auth/login", {
+    method: "POST",
+    body: { email: "admin@test.local", password: "admin12345" },
+  });
+  assert.equal(login.status, 200);
+  adminToken = login.data.token;
+  assert.equal(login.data.user.role, "admin");
+
+  const forbidden = await api("/api/admin/cards", { token: userToken });
+  assert.equal(forbidden.status, 403);
+
+  const draft = {
+    id: "server-card",
+    type: "fact",
+    category: "Космос",
+    title: "Серверная карточка для проверки API",
+    content:
+      "Серверная карточка проверяет, что админ может опубликовать материал, а клиент получить его через публичный API и открыть страницу с метаданными.",
+    detail: "Подробное объяснение серверной карточки для интеграционного теста.",
+    url: "https://example.org/server-card",
+    source: "Example · API",
+    color: "blue",
+    tags: ["api", "тест"],
+    verificationStatus: "verified",
+    relatedCardIds: [],
+  };
+  const created = await api("/api/admin/cards/server-card", {
+    method: "PUT",
+    token: adminToken,
+    body: draft,
+  });
+  assert.equal(created.status, 200);
+  assert.equal(created.data.card.id, "server-card");
+  assert.ok(created.data.card.relatedCardIds.length > 0);
+
+  const invalid = await api("/api/admin/cards/bad", {
+    method: "PUT",
+    token: adminToken,
+    body: { ...draft, id: "bad", url: "http://insecure" },
+  });
+  assert.equal(invalid.status, 400);
+
+  const content = await api("/api/content");
+  assert.ok(content.data.cards.some((card) => card.id === "server-card"));
+
+  const page = await fetch(base + "/card/server-card");
+  assert.equal(page.status, 200);
+  const html = await page.text();
+  assert.match(html, /og:title/);
+  assert.match(html, /Серверная карточка/);
+
+  const image = await fetch(base + "/share/server-card-1350.png");
+  assert.equal(image.status, 200);
+  assert.match(image.headers.get("content-type") ?? "", /image\/png/);
+  const bytes = Buffer.from(await image.arrayBuffer());
+  assert.equal(bytes.readUInt32BE(16), 1080);
+  assert.equal(bytes.readUInt32BE(20), 1350);
+
+  const hidden = await api("/api/admin/cards/server-card", {
+    method: "DELETE",
+    token: adminToken,
+  });
+  assert.equal(hidden.status, 200);
+  const afterDelete = await api("/api/content");
+  assert.ok(!afterDelete.data.cards.some((card) => card.id === "server-card"));
+
+  const restored = await api("/api/admin/cards/server-card/restore", {
+    method: "POST",
+    token: adminToken,
+  });
+  assert.equal(restored.status, 200);
+  const baseDeleted = await api("/api/admin/cards/venus", {
+    method: "DELETE",
+    token: adminToken,
+  });
+  assert.equal(baseDeleted.status, 200);
+  const noVenus = await api("/api/content");
+  assert.ok(!noVenus.data.cards.some((card) => card.id === "venus"));
+  await api("/api/admin/cards/venus/restore", { method: "POST", token: adminToken });
+  const venusBack = await api("/api/content");
+  assert.ok(venusBack.data.cards.some((card) => card.id === "venus"));
+
+  const source = {
+    id: "server-source",
+    name: "Тестовая серверная лента",
+    url: "https://example.org/feed.json",
+    category: "Космос",
+    enabled: true,
+    params: { limit: 5 },
+  };
+  const savedSource = await api("/api/admin/sources/server-source", {
+    method: "PUT",
+    token: adminToken,
+    body: source,
+  });
+  assert.equal(savedSource.status, 200);
+  const publicSources = await api("/api/feed-sources");
+  assert.equal(publicSources.data.length, 1);
+  assert.equal(publicSources.data[0].params.limit, 5);
+
+  const stats = await api("/api/admin/stats", { token: adminToken });
+  assert.equal(stats.data.feedSources, 1);
+  assert.ok(stats.data.publishedCards >= 132);
+
+  await api("/api/admin/sources/server-source", { method: "DELETE", token: adminToken });
+  const noSources = await api("/api/feed-sources");
+  assert.equal(noSources.data.length, 0);
+});
+
+test("ошибки клиентов, push-подписка и мониторинг", async () => {
+  const posted = await api("/api/errors", {
+    method: "POST",
+    token: userToken,
+    body: { message: "Тестовая ошибка клиента", stack: "stack", context: { page: "/" } },
+  });
+  assert.equal(posted.status, 201);
+  const invalid = await api("/api/errors", { method: "POST", body: { message: "" } });
+  assert.equal(invalid.status, 400);
+
+  const errors = await api("/api/admin/errors", { token: adminToken });
+  assert.equal(errors.status, 200);
+  assert.ok(errors.data.some((row) => row.message === "Тестовая ошибка клиента"));
+
+  const key = await api("/api/push/public-key");
+  assert.ok(key.data.publicKey.length > 20);
+
+  const subscription = {
+    endpoint: "https://push.example/subscription-1",
+    keys: { p256dh: "test", auth: "test" },
+  };
+  const subscribed = await api("/api/push/subscribe", {
+    method: "POST",
+    token: userToken,
+    body: { subscription },
+  });
+  assert.equal(subscribed.status, 201);
+  const stats = await api("/api/admin/stats", { token: adminToken });
+  assert.equal(stats.data.pushSubscriptions, 1);
+
+  const emptyPush = await api("/api/admin/push/test", {
+    method: "POST",
+    token: adminToken,
+    body: { title: "Тест" },
+  });
+  assert.equal(emptyPush.status, 200);
+  assert.equal(emptyPush.data.total, 1);
+});
