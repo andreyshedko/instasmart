@@ -113,6 +113,7 @@ test("админка: источник категории загружает к�
   await sourceRow.getByRole("button", { name: "Проверить и загрузить" }).click();
   await expect(page.locator(".admin-toast")).toContainText("получено 1");
   await expect(sourceRow.locator(".admin-meta")).toContainText("Последняя проверка");
+  await page.getByRole("tab", { name: /Карточки/ }).click();
   await expect(
     page.locator(".admin-stats div").filter({ hasText: "загружено из лент" }).locator("strong"),
   ).toHaveText("1");

@@ -697,16 +697,15 @@ export default function AdminApp() {
         </button>
       </div>
 
-      <div className="admin-stats">
-        <div><strong>{publishedCount}</strong><span>опубликовано</span></div>
-        <div><strong>{draftCount}</strong><span>скрыто/черновики</span></div>
-        <div><strong>{admin.cards.length}</strong><span>локальных правок</span></div>
-        <div><strong>{feedCache.length}</strong><span>загружено из лент</span></div>
-        <div><strong>{sourceCategories}/16</strong><span>категорий с источниками</span></div>
-      </div>
-
       {tab === "cards" && (
         <section className="admin-panel">
+          <div className="admin-stats">
+            <div><strong>{publishedCount}</strong><span>опубликовано</span></div>
+            <div><strong>{draftCount}</strong><span>скрыто/черновики</span></div>
+            <div><strong>{admin.cards.length}</strong><span>локальных правок</span></div>
+            <div><strong>{feedCache.length}</strong><span>загружено из лент</span></div>
+            <div><strong>{sourceCategories}/16</strong><span>категорий с источниками</span></div>
+          </div>
           <div className="admin-toolbar">
             <label className="search admin-search">
               <Search size={18} />
@@ -1233,8 +1232,8 @@ export default function AdminApp() {
             <article className="admin-card">
               <h2><CheckCircle2 size={20} /> Локальные данные</h2>
               <p>
-                Локальных правок: {admin.cards.length}, скрытых базовых карточек: {admin.deleted.length},
-                загруженных из лент: {feedCache.length}.
+                Сброс затрагивает только локальные правки каталога и кэш источников
+                на этом устройстве.
               </p>
               <div className="admin-form-actions">
                 <button
