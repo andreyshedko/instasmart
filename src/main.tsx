@@ -199,8 +199,6 @@ function App() {
       s.hidden,
       s.preferred,
       s.resetAt,
-      s.events,
-      s.seen,
       feedVersion,
       mode,
       filter,
@@ -300,9 +298,7 @@ function App() {
         return;
       }
       trail.current.push(state.index);
-      state.set({
-        index: recommend(state, mode === "Удиви меня", Math.random, mode === "По темам" ? filter : ""),
-      });
+      state.set({ index: forward });
     } else {
       const latest = useStore.getState();
       const previous =

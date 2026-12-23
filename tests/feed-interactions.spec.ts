@@ -118,3 +118,23 @@ test("двойное касание на сенсорном экране ста�
   ).toHaveAttribute("aria-pressed", "true");
   await context.close();
 });
+
+test("после переворота открывается именно показанная следующая карточка", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(root);
+  await expect(page.locator("[data-current=true] h1")).toContainText("Венере");
+  await page.getByRole("button", { name: "Удиви меня" }).click();
+  await expect(page.locator("[data-current=true] h1")).toBeVisible();
+  const followingTitle = await page
+    .locator(".viewport .snap-panel:nth-child(3) h1")
+    .innerText();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.locator("[data-current=true] h1")).toHaveText(followingTitle);
+  const nextFollowing = await page
+    .locator(".viewport .snap-panel:nth-child(3) h1")
+    .innerText();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.locator("[data-current=true] h1")).toHaveText(nextFollowing);
+});
