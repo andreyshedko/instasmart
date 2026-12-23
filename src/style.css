@@ -402,3 +402,48 @@ mark {
 /* Custom card illustrations */
 .cover-art.has-image { padding: 0; }
 .card-image { grid-area: 1 / 1; width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* Right rail contrast (light and dark themes) */
+:root {
+  --topic-1-bg: #e6e9db;
+  --topic-1-ink: #3f4e2f;
+  --topic-2-bg: #e5e4ef;
+  --topic-2-ink: #45406a;
+  --topic-3-bg: #eee3d7;
+  --topic-3-ink: #6b4d33;
+}
+:root[data-theme="dark"] {
+  --topic-1-bg: #2f3b25;
+  --topic-1-ink: #d9ec81;
+  --topic-2-bg: #2c2f42;
+  --topic-2-ink: #c9c5ff;
+  --topic-3-bg: #3a2f28;
+  --topic-3-ink: #ffd9b8;
+}
+.topic-suggest .eyebrow,
+.today .eyebrow {
+  font-size: .75rem;
+  line-height: 1.35;
+  letter-spacing: .08em;
+  color: var(--muted);
+}
+.topic-suggest button {
+  font-size: .92rem;
+  color: var(--ink);
+}
+.topic-suggest button > svg:last-child {
+  color: var(--muted);
+}
+.topic-icon {
+  background: var(--topic-1-bg);
+  color: var(--topic-1-ink);
+}
+.topic-icon svg { color: currentColor; }
+.topic-icon.t1 {
+  background: var(--topic-2-bg);
+  color: var(--topic-2-ink);
+}
+.topic-icon.t2 {
+  background: var(--topic-3-bg);
+  color: var(--topic-3-ink);
+}
