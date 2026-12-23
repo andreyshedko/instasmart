@@ -1,8 +1,16 @@
 import { Resvg } from "@resvg/resvg-js";
+import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import path from "node:path";
 
 const fontFiles = ["Manrope-Regular.ttf", "Manrope-Bold.ttf", "Literata-Italic.ttf"].map(
-  (name) => fileURLToPath(new URL("../scripts/fonts/" + name, import.meta.url)),
+  (name) => {
+    const relative = fileURLToPath(new URL("../scripts/fonts/" + name, import.meta.url));
+    if (existsSync(relative)) return relative;
+    const cwd = path.join(process.cwd(), "scripts/fonts", name);
+    if (existsSync(cwd)) return cwd;
+    return path.join(process.cwd(), name);
+  },
 );
 const colors = {
   peach: "#eee4d5",

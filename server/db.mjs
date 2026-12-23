@@ -2,8 +2,19 @@ import pg from "pg";
 
 const { Pool } = pg;
 
-export function createPool(databaseUrl = process.env.DATABASE_URL || "postgres://localhost/lyubopytno") {
-  return new Pool({ connectionString: databaseUrl });
+export function createPool(
+  databaseUrl =
+    process.env.DATABASE_URL ||
+    process.env.POSTGRES_URL ||
+    process.env.POSTGRES_PRISMA_URL ||
+    "postgres://localhost/lyubopytno",
+) {
+  const local = /localhost|127\.0\.0\.1/.test(databaseUrl);
+  return new Pool({
+    connectionString: databaseUrl,
+    max: 5,
+    ...(local ? {} : { ssl: { rejectUnauthorized: false } }),
+  });
 }
 
 export async function initDb(pool) {

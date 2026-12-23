@@ -2,6 +2,7 @@ import express from "express";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const webpush = require("web-push");
+const baseCards = require("../src/content.json");
 import { readFile, stat } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -19,9 +20,7 @@ import { CATEGORIES, normalizeSource, validateCard } from "./validate.mjs";
 import { renderSharePng } from "./share.mjs";
 
 const rootDir = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
-const baseContentPath = path.join(rootDir, "src/content.json");
 const distDir = path.join(rootDir, "dist");
-const baseCards = JSON.parse(await readFile(baseContentPath, "utf8"));
 const baseIds = new Set(baseCards.map((card) => card.id));
 
 function normalizeEmail(value) {
@@ -524,6 +523,21 @@ export function createApp({ pool, vapid }) {
     if (existsSync(index)) return sendAppHtml(res, index);
     res.status(404).type("text").send("Frontend не собран. Выполните npm run build.");
   });
+
+  for (const [route, file] of [
+    ["/admin", "admin/index.html"],
+    ["/admin/", "admin/index.html"],
+    ["/privacy", "privacy/index.html"],
+    ["/privacy/", "privacy/index.html"],
+    ["/terms", "terms/index.html"],
+    ["/terms/", "terms/index.html"],
+  ]) {
+    app.get(route, async (_req, res) => {
+      const target = path.join(distDir, file);
+      if (existsSync(target)) return sendAppHtml(res, target);
+      res.status(404).type("text").send("Страница не собрана");
+    });
+  }
 
   if (existsSync(distDir)) {
     app.use(express.static(distDir, { extensions: ["html"] }));

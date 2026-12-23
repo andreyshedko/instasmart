@@ -1,5 +1,7 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { AdminServerPanel } from "./AdminServerPanel";
+import { api, getToken, setToken, serverEnabled, type ApiUser } from "./api";
+import { currentUser, notifyAuthChange, onAuthChange } from "./cloudSync";
 import {
   ArrowLeft,
   CheckCircle2,
@@ -244,6 +246,13 @@ function formatTime(value?: number) {
 }
 
 export default function AdminApp() {
+  const [serverMode] = useState(serverEnabled);
+  const [adminUser, setAdminUser] = useState<ApiUser | null>(null);
+  const [checkingAdmin, setCheckingAdmin] = useState(serverMode);
+  const [portalEmail, setPortalEmail] = useState("");
+  const [portalPassword, setPortalPassword] = useState("");
+  const [portalError, setPortalError] = useState("");
+  const [portalBusy, setPortalBusy] = useState(false);
   const [tab, setTab] = useState<"cards" | "sources" | "server" | "transfer">("cards");
   const [revision, setRevision] = useState(0);
   const [message, setMessage] = useState("");
@@ -259,6 +268,49 @@ export default function AdminApp() {
     setMessage(value);
     setTimeout(() => setMessage(""), 4000);
   };
+  useEffect(() => {
+    if (!serverMode) return;
+    let cancelled = false;
+    const check = async () => {
+      if (!getToken()) {
+        if (!cancelled) {
+          setAdminUser(null);
+          setCheckingAdmin(false);
+        }
+        return;
+      }
+      const next = await currentUser();
+      if (cancelled) return;
+      setAdminUser(next && next.role === "admin" ? next : null);
+      setCheckingAdmin(false);
+    };
+    void check();
+    const off = onAuthChange(() => void check());
+    return () => {
+      cancelled = true;
+      off();
+    };
+  }, [serverMode]);
+  async function portalLogin(event: FormEvent) {
+    event.preventDefault();
+    setPortalBusy(true);
+    setPortalError("");
+    try {
+      const result = await api.login(portalEmail.trim(), portalPassword);
+      if (result.user.role !== "admin") {
+        setPortalError("Нужен аккаунт администратора");
+        return;
+      }
+      setToken(result.token);
+      notifyAuthChange();
+      setAdminUser(result.user);
+      setPortalPassword("");
+    } catch (error) {
+      setPortalError(error instanceof Error ? error.message : "Не удалось войти");
+    } finally {
+      setPortalBusy(false);
+    }
+  }
 
   const rows = useMemo(() => buildRows(), [revision]);
   const admin = useMemo(() => readAdminContent(), [revision]);
@@ -442,6 +494,56 @@ export default function AdminApp() {
     setSourceForm((form) => (form ? { ...form, params: { ...form.params, [key]: value } } : form));
   };
 
+  if (serverMode && checkingAdmin)
+    return (
+      <div className="admin">
+        <div className="admin-card">Проверяем доступ к серверной админке…</div>
+      </div>
+    );
+  if (serverMode && !adminUser)
+    return (
+      <div className="admin">
+        <div className="admin-top">
+          <div>
+            <h1>Админ-панель «Любопытно»</h1>
+            <p className="admin-subtitle">Вход администратора для управления серверным каталогом.</p>
+          </div>
+        </div>
+        <form className="admin-form" onSubmit={portalLogin}>
+          <div className="admin-form-head">
+            <h2>Вход в админку</h2>
+          </div>
+          {portalError && <p className="admin-error" role="alert">{portalError}</p>}
+          <div className="admin-grid">
+            <label>
+              <span>Email администратора</span>
+              <input
+                type="email"
+                autoComplete="email"
+                value={portalEmail}
+                onChange={(event) => setPortalEmail(event.target.value)}
+                required
+              />
+            </label>
+            <label>
+              <span>Пароль администратора</span>
+              <input
+                type="password"
+                autoComplete="current-password"
+                value={portalPassword}
+                onChange={(event) => setPortalPassword(event.target.value)}
+                required
+              />
+            </label>
+          </div>
+          <div className="admin-form-actions">
+            <button type="submit" className="admin-primary" disabled={portalBusy}>
+              {portalBusy ? "Входим…" : "Войти в админку"}
+            </button>
+          </div>
+        </form>
+      </div>
+    );
   return (
     <div className="admin">
       <div className="admin-top">
