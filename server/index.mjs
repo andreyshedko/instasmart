@@ -1,7 +1,5 @@
 import express from "express";
-import { createRequire } from "node:module";
-const require = createRequire(import.meta.url);
-const webpush = require("web-push");
+import * as webpush from "web-push";
 import baseCards from "../src/content.json" with { type: "json" };
 import { readFile, stat } from "node:fs/promises";
 import { existsSync } from "node:fs";
