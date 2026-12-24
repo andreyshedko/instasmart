@@ -1,21 +1,26 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="УмЛента">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#fbfaf5"/>
-      <stop offset="1" stop-color="#e8e5d9"/>
+      <stop offset="0" stop-color="#2a3d28"/>
+      <stop offset="0.6" stop-color="#213021"/>
+      <stop offset="1" stop-color="#182418"/>
     </linearGradient>
   </defs>
   <rect width="512" height="512" rx="116" fill="url(#bg)"/>
-  <g fill="none" stroke="#263421" stroke-width="26" stroke-linecap="round" stroke-linejoin="round">
+  <g fill="none" stroke="#f6f5f0" stroke-width="27" stroke-linecap="round" stroke-linejoin="round">
     <path d="M256 108 C236 86 202 82 182 100 C170 78 136 80 122 104 C94 102 80 130 86 154 C58 168 46 200 60 224 C46 248 50 282 72 298 C60 326 72 362 100 374 C104 404 136 424 168 416 C184 438 226 438 244 416 C250 412 256 404 256 398"/>
     <path d="M182 132 C206 138 218 158 210 182"/>
+    <path d="M252 176 C234 168 216 168 202 176"/>
     <path d="M120 210 C140 238 180 246 206 222"/>
+    <path d="M188 274 C178 288 164 294 148 290"/>
     <path d="M150 296 C150 270 176 256 202 268"/>
     <path d="M200 354 C210 332 234 322 252 332"/>
     <g transform="translate(512 0) scale(-1 1)">
       <path d="M256 108 C236 86 202 82 182 100 C170 78 136 80 122 104 C94 102 80 130 86 154 C58 168 46 200 60 224 C46 248 50 282 72 298 C60 326 72 362 100 374 C104 404 136 424 168 416 C184 438 226 438 244 416 C250 412 256 404 256 398"/>
       <path d="M182 132 C206 138 218 158 210 182"/>
+      <path d="M252 176 C234 168 216 168 202 176"/>
       <path d="M120 210 C140 238 180 246 206 222"/>
+      <path d="M188 274 C178 288 164 294 148 290"/>
       <path d="M150 296 C150 270 176 256 202 268"/>
       <path d="M200 354 C210 332 234 322 252 332"/>
     </g>
