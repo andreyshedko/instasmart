@@ -131,7 +131,11 @@ async function poster(card, height) {
     art +
     textBlock(card.title, 23, 60, 74, true) +
     textBlock(card.content, 44, 34, 52) +
-    '<text x="72" y="' +
+    '<image href="' +
+    iconData +
+    '" x="72" y="' +
+    (height - 96) +
+    '" width="40" height="40"/><text x="124" y="' +
     (height - 75) +
     '" font-size="30" font-weight="700">умлента.</text><text x="1008" y="' +
     (height - 75) +
@@ -149,6 +153,50 @@ for (const size of [180, 192, 512]) {
     .asPng();
   await writeFile("public/icon-" + size + ".png", png);
 }
+const faviconPngs = {};
+for (const size of [16, 32]) {
+  const png = new Resvg(icon, { fitTo: { mode: "width", value: size } })
+    .render()
+    .asPng();
+  faviconPngs[size] = png;
+  await writeFile("public/favicon-" + size + ".png", png);
+}
+{
+  const png = faviconPngs[32];
+  const header = Buffer.alloc(22);
+  header.writeUInt16LE(0, 0);
+  header.writeUInt16LE(1, 2);
+  header.writeUInt16LE(1, 4);
+  header.writeUInt8(32, 6);
+  header.writeUInt8(32, 7);
+  header.writeUInt8(0, 8);
+  header.writeUInt8(0, 9);
+  header.writeUInt16LE(1, 10);
+  header.writeUInt16LE(32, 12);
+  header.writeUInt32LE(png.length, 14);
+  header.writeUInt32LE(22, 18);
+  await writeFile("public/favicon.ico", Buffer.concat([header, png]));
+}
+{
+  const iconB64 = "data:image/svg+xml;base64," + Buffer.from(icon).toString("base64");
+  for (const [width, height, name] of [
+    [1170, 2532, "splash-1170x2532.png"],
+    [1290, 2796, "splash-1290x2796.png"],
+    [1536, 2048, "splash-1536x2048.png"],
+  ]) {
+    const size = Math.round(width * 0.28);
+    const svg =
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">` +
+      `<rect width="100%" height="100%" fill="#f6f5f0"/>` +
+      `<image href="${iconB64}" x="${(width - size) / 2}" y="${(height - size) / 2 - 90}" width="${size}" height="${size}"/>` +
+      `<text x="${width / 2}" y="${height / 2 + size / 2 + 20}" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="${Math.round(width * 0.055)}" font-weight="600" fill="#29392f">умлента.</text></svg>`;
+    await writeFile(
+      "public/" + name,
+      new Resvg(svg, { fitTo: { mode: "width", value: width } }).render().asPng(),
+    );
+  }
+}
+const iconData = "data:image/svg+xml;base64," + Buffer.from(icon).toString("base64");
 const cacheFile = "node_modules/.cache/curious-posters.json";
 let cached = {};
 try {

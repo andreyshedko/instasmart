@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#31482b"/><stop offset="0.55" stop-color="#22311f"/><stop offset="1" stop-color="#131c12"/></linearGradient>
+  <linearGradient id="lime" x1="0" y1="0" x2="0.9" y2="1"><stop offset="0" stop-color="#ecf9b9"/><stop offset="0.5" stop-color="#d9ec81"/><stop offset="1" stop-color="#b8d45a"/></linearGradient>
+  <linearGradient id="cream" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e7e4d8"/></linearGradient>
+</defs><rect width="512" height="512" rx="116" fill="url(#bg)"/>
+    <path d="M104 268 Q178 232 256 268 Q334 232 408 268 V344 Q334 312 256 352 Q178 312 104 344 Z" fill="url(#cream)"/>
+    <path d="M256 268 V352" stroke="#263421" stroke-width="16" stroke-linecap="round"/>
+    <path d="M132 288 Q190 268 238 288 M274 288 Q322 268 380 288" fill="none" stroke="#8ba749" stroke-width="14" stroke-linecap="round"/>
+    <path d="M332 124 C335 160 345 170 381 173 C345 176 335 186 332 222 C329 186 319 176 283 173 C319 170 329 160 332 124 Z" fill="url(#lime)"/>
+    <circle cx="188" cy="168" r="12" fill="#d9ec81" opacity=".65"/></svg>

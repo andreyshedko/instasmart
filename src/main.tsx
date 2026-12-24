@@ -407,9 +407,7 @@ function App() {
       </a>
       <aside>
         <a className="brand" href="/">
-          <span className="brand-icon">
-            <BookOpen size={23} />
-          </span>
+          <img className="brand-icon" src="/icon.svg" alt="" width={38} height={38} />
           умлента<span className="dot">.</span>
         </a>
         <p className="tagline">Листай с пользой</p>
@@ -444,7 +442,10 @@ function App() {
       </aside>
       <main id="main-content" tabIndex={-1}>
         <header>
-          <span className="mobile-brand">умлента.</span>
+          <span className="mobile-brand">
+            <img src="/icon.svg" alt="" width={30} height={30} />
+            умлента.
+          </span>
           <div className="modes" role="group" aria-label="Режим ленты">
             {["Для меня", "Удиви меня", "По темам"].map((m) => (
               <button
