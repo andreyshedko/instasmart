@@ -16,7 +16,7 @@ export const cards = JSON.parse(
   await readFile(new URL("../src/content.json", import.meta.url)),
 );
 export const origin = new URL(
-  process.env.VITE_APP_URL || "http://localhost:5173",
+  process.env.VITE_APP_URL || "https://umlenta.app",
 ).origin;
 export const escape = (value) =>
   String(value).replace(
@@ -49,7 +49,28 @@ function lines(text, limit) {
   }
   return result;
 }
-function poster(card, height) {
+async function posterImageUrl(card) {
+  const url = card.image?.url;
+  if (!url) return null;
+  if (url.startsWith("data:image/")) return url;
+  if (!url.startsWith("https://")) return null;
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    const response = await fetch(url, { signal: controller.signal });
+    clearTimeout(timer);
+    if (!response.ok) return null;
+    const type = response.headers.get("content-type") || "";
+    if (!type.startsWith("image/")) return null;
+    const buffer = Buffer.from(await response.arrayBuffer());
+    if (buffer.length > 4_000_000) return null;
+    return "data:" + type.split(";")[0] + ";base64," + buffer.toString("base64");
+  } catch {
+    return null;
+  }
+}
+async function poster(card, height) {
+  const illo = await posterImageUrl(card);
   let y = height === 1920 ? 720 : 410;
   const textBlock = (value, width, size, leading, bold = false) =>
     lines(value, width)
@@ -68,7 +89,7 @@ function poster(card, height) {
         );
       })
       .join("");
-  const art = card.legend
+  const legendArt = card.legend
     ? '<text x="540" y="52" text-anchor="middle" font-size="76">' +
       escape(card.legend) +
       "</text>"
@@ -88,6 +109,17 @@ function poster(card, height) {
           thought: "Корабль Тесея",
         }[card.type] || "") +
         "</text>";
+  const art = illo
+    ? '<image href="' +
+      illo +
+      '" x="72" y="150" width="936" height="' +
+      (height === 1920 ? 380 : 250) +
+      '" preserveAspectRatio="xMidYMid slice"/>'
+    : '<g transform="translate(0 ' +
+      y * 0.62 +
+      ')" font-family="Literata" font-style="italic">' +
+      legendArt +
+      "</g>";
   return (
     '<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="' +
     height +
@@ -95,16 +127,13 @@ function poster(card, height) {
     colors[card.color] +
     '"/><text x="72" y="100" font-size="36">' +
     escape(card.category) +
-    '</text><g transform="translate(0 ' +
-    y * 0.62 +
-    ')" font-family="Literata" font-style="italic">' +
+    "</text>" +
     art +
-    "</g>" +
     textBlock(card.title, 23, 60, 74, true) +
     textBlock(card.content, 44, 34, 52) +
     '<text x="72" y="' +
     (height - 75) +
-    '" font-size="30">любопытно.</text><text x="1008" y="' +
+    '" font-size="30" font-weight="700">умлента.</text><text x="1008" y="' +
     (height - 75) +
     '" text-anchor="end" font-size="25">' +
     escape(new URL(origin).host) +
@@ -130,7 +159,7 @@ try {
 const next = {};
 for (const card of cards) {
   for (const height of [1350, 1920]) {
-    const svg = poster(card, height);
+    const svg = await poster(card, height);
     const file = "public/share/" + card.id + "-" + height + ".png";
     const fingerprint = createHash("sha256").update(svg).digest("hex");
     next[file] = fingerprint;

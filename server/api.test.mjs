@@ -495,7 +495,7 @@ test("подбор иллюстрации: открытый источник, з
   });
   assert.equal(local.status, 200);
   assert.equal(local.data.image.kind, "original");
-  assert.equal(local.data.image.author, "Редакция «Любопытно»");
+  assert.equal(local.data.image.author, "Редакция «УмЛента»");
   assert.match(local.data.image.url, /^data:image\/svg\+xml/);
 });
 

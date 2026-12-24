@@ -444,7 +444,7 @@ export default function AdminApp() {
     }
     return localIllustration({
       id: form.id || "new",
-      title: form.title || "Любопытно",
+      title: form.title || "УмЛента",
       category: form.category,
       color: form.color,
       legend: form.legend,
@@ -677,7 +677,7 @@ export default function AdminApp() {
       <div className="admin">
         <div className="admin-top">
           <div>
-            <h1>Админ-панель «Любопытно»</h1>
+            <h1>Админ-панель «УмЛента»</h1>
             <p className="admin-subtitle">Вход администратора для управления серверным каталогом.</p>
           </div>
         </div>
@@ -718,7 +718,7 @@ export default function AdminApp() {
           <ArrowLeft size={18} /> К ленте
         </a>
         <div>
-          <h1>Админ-панель «Любопытно»</h1>
+          <h1>Админ-панель «УмЛента»</h1>
           <p className="admin-subtitle">
             Локальный редактор: изменения сохраняются в этом браузере.
           </p>
@@ -1026,6 +1026,16 @@ export default function AdminApp() {
                   <p className="admin-id">{row.raw.id}</p>
                 </div>
                 <div className="admin-row-actions">
+                  {baseIds.has(row.raw.id) && (
+                    <a
+                      className="admin-ghost"
+                      href={"/share/" + row.raw.id + "-1350.png"}
+                      download
+                      title="Скачать PNG 1080 × 1350 для ленты Instagram"
+                    >
+                      <Download size={15} /> PNG 4:5
+                    </a>
+                  )}
                   <button
                     type="button"
                     className="admin-ghost"
@@ -1312,7 +1322,7 @@ export default function AdminApp() {
                   type="button"
                   className="admin-primary"
                   onClick={() => {
-                    download("lyubopytno-catalog.json", cards.map(toRawCard));
+                    download("umlenta-catalog.json", cards.map(toRawCard));
                     notify("Каталог экспортирован");
                   }}
                 >
@@ -1341,7 +1351,7 @@ export default function AdminApp() {
                   type="button"
                   className="admin-primary"
                   onClick={() => {
-                    download("lyubopytno-feed-sources.json", sources);
+                    download("umlenta-feed-sources.json", sources);
                     notify("Источники экспортированы");
                   }}
                 >
@@ -1363,6 +1373,16 @@ export default function AdminApp() {
               </div>
             </article>
             <AdminAnalyticsExport />
+            <article className="admin-card">
+              <h2><Download size={20} /> Instagram-набор</h2>
+              <p>
+                У базовых карточек в списке есть кнопка «PNG 4:5» — это формат
+                1080 × 1350 для ленты Instagram. Для пачки всех карточек с
+                подписями выполните <code>npm run instagram:export</code> —
+                появится папка <code>instagram-export/</code> с изображениями,
+                captions.csv и captions.md.
+              </p>
+            </article>
             <article className="admin-card">
               <h2><CheckCircle2 size={20} /> Локальные данные</h2>
               <p>

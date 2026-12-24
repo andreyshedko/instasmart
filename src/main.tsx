@@ -38,6 +38,7 @@ import LegalPage from "./LegalPage";
 import ResetPasswordPage from "./ResetPasswordPage";
 import { downloadCardImage } from "./cardImage";
 import { AccountPanel } from "./AccountPanel";
+import { APP_VERSION, RELEASE_NOTES } from "./version";
 import { startCloudAutoSync } from "./cloudSync";
 import { refreshServerContent } from "./serverContent";
 import { initMonitoring, reportError } from "./monitoring";
@@ -70,6 +71,13 @@ function Highlight({ text, query }: { text: string; query: string }) {
 function App() {
   const [feedVersion, setFeedVersion] = useState(0);
   const [feedState, setFeedState] = useState<"idle" | "loading" | "offline" | "empty">("idle");
+  const [gestureHint, setGestureHint] = useState(() => {
+    try {
+      return localStorage.getItem("curious.gestureHint") !== "1";
+    } catch {
+      return false;
+    }
+  });
   const { updateReady, applyUpdate, dismiss } = useServiceWorkerUpdate();
   const s = useStore();
   const [page, P] = useState("Лента");
@@ -402,7 +410,7 @@ function App() {
           <span className="brand-icon">
             <BookOpen size={23} />
           </span>
-          любопытно<span className="dot">.</span>
+          умлента<span className="dot">.</span>
         </a>
         <p className="tagline">Листай с пользой</p>
         <nav aria-label="Основная навигация">
@@ -436,7 +444,7 @@ function App() {
       </aside>
       <main id="main-content" tabIndex={-1}>
         <header>
-          <span className="mobile-brand">любопытно.</span>
+          <span className="mobile-brand">умлента.</span>
           <div className="modes" role="group" aria-label="Режим ленты">
             {["Для меня", "Удиви меня", "По темам"].map((m) => (
               <button
@@ -470,6 +478,28 @@ function App() {
         {page === "Лента" ? (
           <div className="reading-layout">
             <div className="feed-column">
+              {gestureHint && (
+                <div className="gesture-hint" role="note">
+                  <span>
+                    <strong>Как листать:</strong> свайп вверх или вниз, двойное
+                    касание — лайк, «Чуть глубже» — подробности и источник.
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Скрыть подсказку"
+                    onClick={() => {
+                      setGestureHint(false);
+                      try {
+                        localStorage.setItem("curious.gestureHint", "1");
+                      } catch {
+                        /* ignore */
+                      }
+                    }}
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+              )}
               {feedState !== "idle" && (
                 <div
                   className={"feed-status" + (feedState === "loading" ? " loading" : "")}
@@ -625,7 +655,7 @@ function App() {
                   <Search size={20} />
                   <input
                     aria-label="Поиск по карточкам"
-                    placeholder="Что вам любопытно?"
+                    placeholder="Что вам интересно?"
                     value={query}
                     onChange={(e) => Q(e.target.value)}
                   />
@@ -823,6 +853,15 @@ function App() {
               ) : modal === "settings" ? (
                 <>
                   <h2>Как вам удобно</h2>
+                  <p className="app-version">УмЛента · версия {APP_VERSION}</p>
+                  <details className="whats-new">
+                    <summary>Что нового</summary>
+                    <ul>
+                      {RELEASE_NOTES.map((note) => (
+                        <li key={note}>{note}</li>
+                      ))}
+                    </ul>
+                  </details>
                   <AccountPanel />
                   <fieldset className="font-setting">
                     <legend>Размер текста</legend>
@@ -940,7 +979,7 @@ function App() {
                 <>
                   <h2>Конфиденциальность и данные</h2>
                   <p>
-                    «Любопытно» не требует регистрации и не отправляет историю
+                    «УмЛента» не требует регистрации и не отправляет историю
                     чтения на сервер. Сохранения, коллекции, настройки, история и
                     события аналитики хранятся только в этом браузере (IndexedDB и
                     localStorage).

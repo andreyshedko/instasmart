@@ -143,7 +143,7 @@ export function AdminServerPanel() {
     setBusy("push");
     try {
       const result = await api.adminTestPush(
-        "Любопытно",
+        "УмЛента",
         "Проверка уведомлений: новая идея уже ждёт в ленте.",
       );
       setMessage(

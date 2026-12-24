@@ -127,7 +127,7 @@ async function searchOpenverse(query, licenses, fetchImpl) {
   const data = await fetchJson(
     fetchImpl,
     url,
-    { headers: { Accept: "application/json", "User-Agent": "lyubopytno/1.0" } },
+    { headers: { Accept: "application/json", "User-Agent": "umlenta/1.0" } },
     7000,
   );
   const results = Array.isArray(data?.results) ? data.results : [];
@@ -239,7 +239,7 @@ export async function findIllustration(card, options = {}) {
   return {
     url: dataUrl(svg),
     alt: `Оригинальная иллюстрация к карточке «${card.title ?? ""}»`,
-    author: "Редакция «Любопытно»",
+    author: "Редакция «УмЛента»",
     license: "Оригинальная визуальная композиция проекта",
     kind: "original",
   };

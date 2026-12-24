@@ -75,7 +75,7 @@ function parseEvents(value: unknown): Event[] | undefined {
 /** Validates an imported backup and returns a safe state patch. */
 export function parseProfileBackup(input: unknown): Partial<State> {
   if (!isObject(input) || input.app !== "lyubopytno")
-    throw new Error("Это не файл резервной копии «Любопытно»");
+    throw new Error("Это не файл резервной копии «УмЛента»");
   if (input.version !== 1)
     throw new Error("Неподдерживаемая версия резервной копии");
   if (!isObject(input.profile)) throw new Error("В копии нет профиля");

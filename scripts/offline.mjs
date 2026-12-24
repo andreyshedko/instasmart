@@ -1,7 +1,7 @@
 import {mkdir,readFile,readdir,writeFile} from 'node:fs/promises'
 import {createHash} from 'node:crypto'
 const cards=JSON.parse(await readFile('src/content.json','utf8'))
-const origin=new URL(process.env.VITE_APP_URL || 'http://localhost:5173').origin
+const origin=new URL(process.env.VITE_APP_URL || 'https://umlenta.app').origin
 const template=await readFile('dist/index.html','utf8')
 const cardUrls=[]
 const escape=value=>value.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;')
@@ -11,16 +11,16 @@ for(const card of cards){
   const tags=Object.entries(meta).map(([key,value])=>'<meta property="'+key+'" content="'+escape(value)+'"/>').join('\n')
   cardUrls.push(path+'/')
   await mkdir('dist'+path,{recursive:true})
-  await writeFile('dist'+path+'/index.html',template.replace('</head>',tags+'</head>').replace(/<title>.*?<\/title>/,'<title>'+escape(card.title)+' · Любопытно</title>'))
+  await writeFile('dist'+path+'/index.html',template.replace('</head>',tags+'</head>').replace(/<title>.*?<\/title>/,'<title>'+escape(card.title)+' · УмЛента</title>'))
 }
 await mkdir('dist/admin',{recursive:true})
-await writeFile('dist/admin/index.html',template.replace(/<title>.*?<\/title>/,'<title>Админ-панель · Любопытно</title>').replace('</head>','<meta name="robots" content="noindex"/></head>'))
+await writeFile('dist/admin/index.html',template.replace(/<title>.*?<\/title>/,'<title>Админ-панель · УмЛента</title>').replace('</head>','<meta name="robots" content="noindex"/></head>'))
 await mkdir('dist/privacy',{recursive:true})
-await writeFile('dist/privacy/index.html',template.replace(/<title>.*?<\/title>/,'<title>Политика конфиденциальности · Любопытно</title>'))
+await writeFile('dist/privacy/index.html',template.replace(/<title>.*?<\/title>/,'<title>Политика конфиденциальности · УмЛента</title>'))
 await mkdir('dist/terms',{recursive:true})
-await writeFile('dist/terms/index.html',template.replace(/<title>.*?<\/title>/,'<title>Условия использования · Любопытно</title>'))
+await writeFile('dist/terms/index.html',template.replace(/<title>.*?<\/title>/,'<title>Условия использования · УмЛента</title>'))
 await mkdir('dist/reset-password',{recursive:true})
-await writeFile('dist/reset-password/index.html',template.replace(/<title>.*?<\/title>/,'<title>Смена пароля · Любопытно</title>').replace('</head>','<meta name="robots" content="noindex"/></head>'))
+await writeFile('dist/reset-password/index.html',template.replace(/<title>.*?<\/title>/,'<title>Смена пароля · УмЛента</title>').replace('</head>','<meta name="robots" content="noindex"/></head>'))
 const assets=(await readdir('dist/assets')).map(file=>'/assets/'+file)
 const urls=['/','/admin/','/privacy/','/terms/','/reset-password/',...cardUrls,'/manifest.json','/robots.txt','/icon.svg','/icon-180.png','/icon-192.png','/icon-512.png','/splash-1170x2532.png','/splash-1290x2796.png','/splash-1536x2048.png',...assets]
 const version=createHash('sha256').update(JSON.stringify(urls)+template).digest('hex').slice(0,12)
@@ -75,7 +75,7 @@ self.addEventListener('fetch',event=>{
 self.addEventListener('push', event => {
   let data = {}
   try { data = event.data ? event.data.json() : {} } catch {}
-  const title = data.title || 'Любопытно'
+  const title = data.title || 'УмЛента'
   const body = data.body || 'Новая идея уже ждёт в ленте'
   event.waitUntil(self.registration.showNotification(title, { body, icon: '/icon-192.png', badge: '/icon-192.png', tag: 'curious-reminder', data: { url: data.url || '/' } }))
 })

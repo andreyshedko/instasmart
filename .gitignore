@@ -9,3 +9,4 @@ android/app/src/main/assets/public/
 .env.*
 !.env.example
 !.env.vercel.example
+instagram-export/

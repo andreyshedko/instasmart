@@ -60,7 +60,7 @@ export async function ensureVapid(pool) {
       );
     }
   }
-  const subject = process.env.VAPID_SUBJECT || "mailto:admin@lyubopytno.local";
+  const subject = process.env.VAPID_SUBJECT || "mailto:admin@umlenta.app";
   webpush.setVapidDetails(subject, publicKey, privateKey);
   return { publicKey, privateKey, subject };
 }
@@ -201,7 +201,7 @@ export function createApp({ pool, vapid, githubFetch, illustrationFetch, mailer 
         method: "POST",
         headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
         body: JSON.stringify({
-          from: process.env.MAIL_FROM || "Любопытно <onboarding@resend.dev>",
+          from: process.env.MAIL_FROM || "УмЛента <onboarding@resend.dev>",
           to,
           subject,
           text,
@@ -222,7 +222,7 @@ export function createApp({ pool, vapid, githubFetch, illustrationFetch, mailer 
   }
 
   app.get("/api/health", (_req, res) => {
-    res.json({ ok: true, service: "lyubopytno-api", time: new Date().toISOString() });
+    res.json({ ok: true, service: "umlenta-api", time: new Date().toISOString() });
   });
 
   app.get("/api/content", async (_req, res, next) => {
@@ -316,7 +316,7 @@ export function createApp({ pool, vapid, githubFetch, illustrationFetch, mailer 
       const headers = {
         Authorization: "Bearer " + tokenData.access_token,
         Accept: "application/vnd.github+json",
-        "User-Agent": "lyubopytno",
+        "User-Agent": "umlenta",
       };
       const userResponse = await ghFetch(cfg.apiBase + "/user", { headers });
       if (!userResponse.ok) return res.redirect("/admin?github=error");
@@ -403,7 +403,7 @@ export function createApp({ pool, vapid, githubFetch, illustrationFetch, mailer 
       const origin = appOrigin(req);
       const sent = await sendMail({
         to: email,
-        subject: "Подтвердите email в «Любопытно»",
+        subject: "Подтвердите email в «УмЛента»",
         text: "Здравствуйте! Подтвердите email: " + origin + "/api/auth/verify-email?token=" + verifyToken,
       });
       res.status(201).json({ token, user: { id: String(user.id), email: user.email, role: user.role }, verificationSent: sent });
@@ -463,7 +463,7 @@ export function createApp({ pool, vapid, githubFetch, illustrationFetch, mailer 
         const origin = appOrigin(req);
         await sendMail({
           to: user.email,
-          subject: "Восстановление пароля в «Любопытно»",
+          subject: "Восстановление пароля в «УмЛента»",
           text: "Ссылка для смены пароля действует час: " + origin + "/reset-password?token=" + token,
         });
       }
@@ -709,9 +709,20 @@ export function createApp({ pool, vapid, githubFetch, illustrationFetch, mailer 
     }
   });
 
+  app.post("/api/push/unsubscribe", optionalAuth(pool), async (req, res, next) => {
+    try {
+      const endpoint = typeof req.body?.endpoint === "string" ? req.body.endpoint : "";
+      if (!endpoint) return res.status(400).json({ error: "Нужен endpoint подписки" });
+      await pool.query("DELETE FROM push_subscriptions WHERE endpoint = $1", [endpoint]);
+      res.json({ ok: true });
+    } catch (error) {
+      next(error);
+    }
+  });
+
   app.post("/api/admin/push/test", admin, async (req, res, next) => {
     try {
-      const title = String(req.body?.title ?? "Любопытно").slice(0, 120);
+      const title = String(req.body?.title ?? "УмЛента").slice(0, 120);
       const body = String(req.body?.body ?? "Проверка уведомлений: новая идея уже ждёт в ленте.").slice(0, 300);
       const rows = (
         await pool.query("SELECT id, subscription FROM push_subscriptions")
@@ -944,7 +955,7 @@ export function createApp({ pool, vapid, githubFetch, illustrationFetch, mailer 
         .map(([key, value]) => `<meta property="${key}" content="${escape(value)}"/>`)
         .join("");
       const html = template
-        .replace(/<title>.*?<\/title>/, `<title>${escape(card.title)} · Любопытно</title>`)
+        .replace(/<title>.*?<\/title>/, `<title>${escape(card.title)} · УмЛента</title>`)
         .replace("</head>", meta + '<script>window.__CURIOUS_API__=true</script></head>');
       res.setHeader("Cache-Control", "public, max-age=0, s-maxage=300");
       res.type("html").send(html);
@@ -1024,7 +1035,7 @@ async function main() {
   const app = createApp({ pool, vapid });
   const port = Number(process.env.PORT || 8787);
   app.listen(port, () => {
-    console.log(`API «Любопытно» запущен на http://localhost:${port}`);
+    console.log(`API «УмЛента» запущен на http://localhost:${port}`);
     console.log("Вход в админку: через GitHub OAuth (/admin), задайте GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET и ADMIN_GITHUB_LOGINS");
   });
 }

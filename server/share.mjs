@@ -53,7 +53,7 @@ async function imageHref(card) {
   }
 }
 
-export async function renderSharePng(card, height = 1920, origin = "http://localhost:5173") {
+export async function renderSharePng(card, height = 1920, origin = "https://umlenta.app") {
   const { Resvg } = await import("@resvg/resvg-js");
   const illo = await imageHref(card);
   let y = height === 1920 ? 720 : 410;
@@ -76,7 +76,7 @@ export async function renderSharePng(card, height = 1920, origin = "http://local
   const art = illo
     ? `<image href="${illo}" x="72" y="150" width="936" height="${height === 1920 ? 380 : 250}" preserveAspectRatio="xMidYMid slice"/>`
     : `<g transform="translate(0 ${y * 0.62})">${legend}</g>`;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="${height}" font-family="Manrope" fill="#29392f"><rect width="100%" height="100%" fill="${colors[card.color] ?? colors.peach}"/><text x="72" y="100" font-size="36">${escape(card.category)}</text>${art}${textBlock(card.title, 23, 60, 74, true)}${textBlock(card.content, 44, 34, 52)}<text x="72" y="${height - 75}" font-size="30" font-weight="700">любопытно.</text><text x="1008" y="${height - 75}" text-anchor="end" font-size="25">${escape(host)}</text></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="${height}" font-family="Manrope" fill="#29392f"><rect width="100%" height="100%" fill="${colors[card.color] ?? colors.peach}"/><text x="72" y="100" font-size="36">${escape(card.category)}</text>${art}${textBlock(card.title, 23, 60, 74, true)}${textBlock(card.content, 44, 34, 52)}<text x="72" y="${height - 75}" font-size="30" font-weight="700">умлента.</text><text x="1008" y="${height - 75}" text-anchor="end" font-size="25">${escape(host)}</text></svg>`;
   return new Resvg(svg, {
     font: { fontFiles, loadSystemFonts: false, defaultFontFamily: "Manrope" },
   })

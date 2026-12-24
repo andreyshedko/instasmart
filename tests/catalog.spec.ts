@@ -8,7 +8,7 @@ test("все опубликованные URL ведут на карточку �
     const root = "http://127.0.0.1:4173";
     const html = await request.get(root + "/card/" + card.id + "/");
     expect(await html.text()).toContain(
-      'property="og:url" content="http://localhost:5173/card/' + card.id + '"',
+      'property="og:url" content="https://umlenta.app/card/' + card.id + '"',
     );
     for (const h of [1350, 1920]) {
       const asset = await request.head(

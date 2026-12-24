@@ -11,7 +11,7 @@ import {
   registerUser,
   syncProfileNow,
 } from "./cloudSync";
-import { enablePush, getPushStatus } from "./push";
+import { disablePush, enablePush, getPushStatus } from "./push";
 import { useInstallPrompt } from "./installPrompt";
 
 export function AccountPanel() {
@@ -98,6 +98,20 @@ export function AccountPanel() {
     await logoutUser();
     setUser(null);
     setMessage("Вы вышли из аккаунта. Локальные данные остались на устройстве.");
+  }
+
+  async function turnOffPush() {
+    setBusy("push");
+    setMessage("");
+    try {
+      await disablePush();
+      setPushStatus("disabled");
+      setMessage("Уведомления отключены на этом устройстве");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Не удалось отключить уведомления");
+    } finally {
+      setBusy("");
+    }
   }
 
   async function turnOnPush() {
@@ -258,7 +272,17 @@ export function AccountPanel() {
         <p className="account-status">Уведомления запрещены в настройках браузера.</p>
       )}
       {pushStatus === "enabled" && (
-        <p className="account-status">Push-уведомления включены на этом устройстве.</p>
+        <>
+          <p className="account-status">Push-уведомления включены на этом устройстве.</p>
+          <button
+            type="button"
+            className="pill"
+            disabled={busy === "push"}
+            onClick={() => void turnOffPush()}
+          >
+            <Bell size={15} /> Отключить уведомления
+          </button>
+        </>
       )}
       {(pushStatus === "disabled" || pushStatus === "enabled" || pushStatus === "denied") &&
         pushStatus !== "enabled" &&

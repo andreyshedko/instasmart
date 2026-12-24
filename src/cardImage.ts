@@ -111,11 +111,11 @@ export async function createCardImage(card: ContentCard): Promise<Blob> {
   }
 
   ctx.font = '700 30px "Manrope Variable", sans-serif';
-  ctx.fillText("любопытно.", 72, 1770);
+  ctx.fillText("умлента.", 72, 1770);
   ctx.font = '400 25px "Manrope Variable", sans-serif';
   ctx.textAlign = "right";
   ctx.fillText(
-    typeof location === "undefined" ? "localhost:5173" : location.host,
+    typeof location === "undefined" ? "umlenta.app" : location.host,
     1008,
     1773,
   );

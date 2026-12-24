@@ -66,7 +66,7 @@ export function localIllustration(card: {
   return {
     url: "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg),
     alt: `Оригинальная иллюстрация к карточке «${card.title}»`,
-    author: "Редакция «Любопытно»",
+    author: "Редакция «УмЛента»",
     license: "Оригинальная визуальная композиция проекта",
     kind: "original",
   };

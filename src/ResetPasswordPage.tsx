@@ -38,7 +38,7 @@ export default function ResetPasswordPage() {
         <ArrowLeft size={18} /> На главную
       </a>
       <article>
-        <p className="legal-eyebrow">Любопытно · аккаунт</p>
+        <p className="legal-eyebrow">УмЛента · аккаунт</p>
         <h1>Новый пароль</h1>
         {!token ? (
           <p className="admin-error">В ссылке нет токена восстановления. Запросите новую ссылку в настройках.</p>

@@ -50,3 +50,16 @@ export async function enablePush() {
   await api.subscribePush(subscription.toJSON());
   return subscription.endpoint;
 }
+
+export async function disablePush() {
+  if (!pushSupported()) return;
+  const registration = await navigator.serviceWorker.getRegistration();
+  const subscription = await registration?.pushManager.getSubscription();
+  if (!subscription) return;
+  const endpoint = subscription.endpoint;
+  try {
+    await api.unsubscribePush(endpoint);
+  } finally {
+    await subscription.unsubscribe().catch(() => false);
+  }
+}

@@ -172,6 +172,11 @@ export const api = {
       method: "POST",
       body: { subscription },
     }),
+  unsubscribePush: (endpoint: string) =>
+    apiRequest<{ ok: boolean }>("/api/push/unsubscribe", {
+      method: "POST",
+      body: { endpoint },
+    }),
   adminIllustration: (card: {
     title: string;
     category: string;

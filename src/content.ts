@@ -209,7 +209,7 @@ export function normalizeCard(raw: RawContentCard): ContentCard {
     image: raw.image ?? {
       url: "",
       alt: `Карточка «${raw.title}»`,
-      author: "Редакция «Любопытно»",
+      author: "Редакция «УмЛента»",
       license: "Оригинальная визуальная композиция проекта",
       kind: "original",
     },
