@@ -1,30 +1,24 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="УмЛента">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#31482b"/>
-      <stop offset="0.55" stop-color="#22311f"/>
-      <stop offset="1" stop-color="#131c12"/>
-    </linearGradient>
-    <linearGradient id="lime" x1="0" y1="0" x2="0.9" y2="1">
-      <stop offset="0" stop-color="#f1fcc4"/>
-      <stop offset="0.45" stop-color="#d9ec81"/>
-      <stop offset="1" stop-color="#aacb4e"/>
+      <stop offset="0" stop-color="#fbfaf5"/>
+      <stop offset="1" stop-color="#e8e5d9"/>
     </linearGradient>
   </defs>
   <rect width="512" height="512" rx="116" fill="url(#bg)"/>
-  <circle cx="408" cy="108" r="92" fill="#d9ec81" opacity="0.07"/>
-  <circle cx="92" cy="428" r="112" fill="#8ba749" opacity="0.07"/>
-  <path d="M244 128 C214 96 158 104 144 148 C102 138 76 178 88 216 C52 234 48 292 82 318 C80 362 128 396 170 376 C188 404 228 402 246 374 L246 128 Z" fill="url(#lime)"/>
-  <path d="M268 128 C298 96 354 104 368 148 C410 138 436 178 424 216 C460 234 464 292 430 318 C432 362 384 396 342 376 C324 404 284 402 266 374 L266 128 Z" fill="url(#lime)"/>
-  <g fill="none" stroke="#263421" stroke-width="17" stroke-linecap="round" opacity="0.85">
-    <path d="M222 164 C196 176 184 196 188 218"/>
-    <path d="M146 234 C168 222 198 228 212 250"/>
-    <path d="M118 300 C146 284 180 290 198 316"/>
-    <path d="M166 348 C188 334 214 340 230 358"/>
-    <path d="M290 164 C316 176 328 196 324 218"/>
-    <path d="M366 234 C344 222 314 228 300 250"/>
-    <path d="M394 300 C366 284 332 290 314 316"/>
-    <path d="M346 348 C324 334 298 340 282 358"/>
+  <g fill="none" stroke="#263421" stroke-width="26" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M256 108 C236 86 202 82 182 100 C170 78 136 80 122 104 C94 102 80 130 86 154 C58 168 46 200 60 224 C46 248 50 282 72 298 C60 326 72 362 100 374 C104 404 136 424 168 416 C184 438 226 438 244 416 C250 412 256 404 256 398"/>
+    <path d="M182 132 C206 138 218 158 210 182"/>
+    <path d="M120 210 C140 238 180 246 206 222"/>
+    <path d="M150 296 C150 270 176 256 202 268"/>
+    <path d="M200 354 C210 332 234 322 252 332"/>
+    <g transform="translate(512 0) scale(-1 1)">
+      <path d="M256 108 C236 86 202 82 182 100 C170 78 136 80 122 104 C94 102 80 130 86 154 C58 168 46 200 60 224 C46 248 50 282 72 298 C60 326 72 362 100 374 C104 404 136 424 168 416 C184 438 226 438 244 416 C250 412 256 404 256 398"/>
+      <path d="M182 132 C206 138 218 158 210 182"/>
+      <path d="M120 210 C140 238 180 246 206 222"/>
+      <path d="M150 296 C150 270 176 256 202 268"/>
+      <path d="M200 354 C210 332 234 322 252 332"/>
+    </g>
+    <path d="M256 108 V398"/>
   </g>
-  <path d="M406 70 C409 94 418 103 442 106 C418 109 409 118 406 142 C403 118 394 109 370 106 C394 103 403 94 406 70 Z" fill="#f6f5f0"/>
 </svg>
