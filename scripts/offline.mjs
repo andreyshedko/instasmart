@@ -5,13 +5,15 @@ const origin=new URL(process.env.VITE_APP_URL || 'https://umlenta.app').origin
 const template=await readFile('dist/index.html','utf8')
 const cardUrls=[]
 const escape=value=>value.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;')
+const cleanTemplate=template
+  .replace(/<meta\s+(?:property|name)="(?:og:[^"]+|twitter:[^"]+|description)"[^>]*>\s*/g,'')
 for(const card of cards){
   const path='/card/'+card.id
   const meta={'og:title':card.title,'og:description':card.content,'og:type':'article','og:url':origin+path,'og:image':origin+'/share/'+card.id+'-1350.png'}
   const tags=Object.entries(meta).map(([key,value])=>'<meta property="'+key+'" content="'+escape(value)+'"/>').join('\n')
   cardUrls.push(path+'/')
   await mkdir('dist'+path,{recursive:true})
-  await writeFile('dist'+path+'/index.html',template.replace('</head>',tags+'</head>').replace(/<title>.*?<\/title>/,'<title>'+escape(card.title)+' · УмЛента</title>'))
+  await writeFile('dist'+path+'/index.html',cleanTemplate.replace('</head>',tags+'</head>').replace(/<title>.*?<\/title>/,'<title>'+escape(card.title)+' · УмЛента</title>'))
 }
 await mkdir('dist/admin',{recursive:true})
 await writeFile('dist/admin/index.html',template.replace(/<title>.*?<\/title>/,'<title>Админ-панель · УмЛента</title>').replace('</head>','<meta name="robots" content="noindex"/></head>'))

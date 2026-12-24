@@ -954,7 +954,11 @@ export function createApp({ pool, vapid, githubFetch, illustrationFetch, mailer 
       ]
         .map(([key, value]) => `<meta property="${key}" content="${escape(value)}"/>`)
         .join("");
-      const html = template
+      const cleanTemplate = template.replace(
+        /<meta\s+(?:property|name)="(?:og:[^"]+|twitter:[^"]+|description)"[^>]*>\s*/g,
+        "",
+      );
+      const html = cleanTemplate
         .replace(/<title>.*?<\/title>/, `<title>${escape(card.title)} · УмЛента</title>`)
         .replace("</head>", meta + '<script>window.__CURIOUS_API__=true</script></head>');
       res.setHeader("Cache-Control", "public, max-age=0, s-maxage=300");
