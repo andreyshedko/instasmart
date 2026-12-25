@@ -18,7 +18,7 @@ export function dueReview(events: Event[], enabled: boolean, now = Date.now()) {
     (e) =>
       e.name === "card_read" &&
       now - e.at >= reviewConfig.minAgeMs &&
-      e.id !== views.at(-1)?.id &&
+      e.id !== views[views.length - 1]?.id &&
       !reviewed.has(e.id),
   )?.id;
 }

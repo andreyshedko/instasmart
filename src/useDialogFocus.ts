@@ -15,7 +15,7 @@ export function useDialogFocus(name: string) {
         dialog!.querySelectorAll<HTMLElement>(selector),
       ).filter((el) => el.getClientRects().length);
       const first = targets[0],
-        last = targets.at(-1);
+        last = targets[targets.length - 1];
       if (!first || !last) return;
       if (event.shiftKey && document.activeElement === first) {
         event.preventDefault();

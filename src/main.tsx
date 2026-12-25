@@ -214,7 +214,8 @@ function App() {
     ],
   );
   const backward =
-    trail.current.at(-1) ?? (s.index + cards.length - 1) % cards.length;
+    trail.current[trail.current.length - 1] ??
+    (s.index + cards.length - 1) % cards.length;
   const relevantCards =
     mode === "По темам" && filter
       ? cards.filter((card) => card.category === filter)
@@ -307,7 +308,8 @@ function App() {
     } else {
       const latest = useStore.getState();
       const previous =
-        trail.current.at(-1) ?? (latest.index + cards.length - 1) % cards.length;
+        trail.current[trail.current.length - 1] ??
+        (latest.index + cards.length - 1) % cards.length;
       trail.current.pop();
       latest.set({ index: previous });
     }
