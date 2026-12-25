@@ -3,6 +3,7 @@ import { AdminServerPanel } from "./AdminServerPanel";
 import { exportAnalytics } from "./analyticsExport";
 import { useStore } from "./store";
 import { assetUrl } from "./native";
+import { downloadBlob, generateReel } from "./reelCanvas";
 import { api, getToken, githubStartUrl, setToken, serverEnabled, type ApiUser } from "./api";
 import { currentUser, notifyAuthChange, onAuthChange } from "./cloudSync";
 import {
@@ -11,6 +12,7 @@ import {
   CheckCircle2,
   Download,
   FileJson,
+  Film,
   Link2,
   Pencil,
   Plus,
@@ -347,6 +349,8 @@ export default function AdminApp() {
   const [cardForm, setCardForm] = useState<CardForm | null>(null);
   const [cardError, setCardError] = useState("");
   const [busyIllustration, setBusyIllustration] = useState(false);
+  const [reelBusy, setReelBusy] = useState<string | null>(null);
+  const [reelProgress, setReelProgress] = useState({ elapsed: 0, total: 0 });
   const [sourceForm, setSourceForm] = useState<FeedSource | null>(null);
   const [sourceError, setSourceError] = useState("");
   const [busySource, setBusySource] = useState("");
@@ -566,6 +570,37 @@ export default function AdminApp() {
     setSourceError("");
     refresh();
     notify(getToken() ? "Источник сохранён и отправлен на сервер" : "Источник сохранён локально");
+  }
+
+  async function makeReel(card: RawContentCard) {
+    if (reelBusy) return;
+    setReelBusy(card.id);
+    setReelProgress({ elapsed: 0, total: 0 });
+    notify("Готовим рилс: запись идёт в реальном времени…");
+    try {
+      const result = await generateReel(card, (elapsed, total) =>
+        setReelProgress({ elapsed, total }),
+      );
+      downloadBlob(result.blob, `reel-${card.id}.${result.extension}`);
+      if (result.coverBlob) downloadBlob(result.coverBlob, `reel-${card.id}-cover.png`);
+      let captionCopied = false;
+      try {
+        await navigator.clipboard.writeText(result.caption);
+        captionCopied = true;
+      } catch {
+        captionCopied = false;
+      }
+      if (!captionCopied)
+        downloadBlob(new Blob([result.caption], { type: "text/plain;charset=utf-8" }), `reel-${card.id}-caption.txt`);
+      notify(
+        `Рилс готов: reel-${card.id}.${result.extension} (${result.duration.toFixed(1)} с, сцен: ${result.scenes})${captionCopied ? " · подпись скопирована" : " · подпись скачана"}`,
+      );
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Не удалось создать рилс");
+    } finally {
+      setReelBusy(null);
+      setReelProgress({ elapsed: 0, total: 0 });
+    }
   }
 
   async function checkSource(source: FeedSource) {
@@ -1039,6 +1074,18 @@ export default function AdminApp() {
                   <p className="admin-id">{row.raw.id}</p>
                 </div>
                 <div className="admin-row-actions">
+                  <button
+                    type="button"
+                    className="admin-ghost"
+                    disabled={Boolean(reelBusy)}
+                    title="Сгенерировать вертикальный Reels 1080×1920 в браузере (запись ~10–15 секунд)"
+                    onClick={() => void makeReel(row.raw)}
+                  >
+                    <Film size={15} />{" "}
+                    {reelBusy === row.raw.id
+                      ? `Рилс… ${Math.min(reelProgress.elapsed, reelProgress.total || reelProgress.elapsed).toFixed(0)} с`
+                      : "Сделать рилс"}
+                  </button>
                   {baseIds.has(row.raw.id) && (
                     <a
                       className="admin-ghost"
@@ -1401,7 +1448,10 @@ export default function AdminApp() {
                 — появятся MP4 1080×1920 без звука, обложки и подписи в{" "}
                 <code>reels-export/</code>. Можно ограничить набор:
                 <code>npm run reels:export -- --limit 10</code> или{" "}
-                <code>--ids venus,octopus</code>.
+                <code>--ids venus,octopus</code>. Также у каждой карточки в списке
+                есть кнопка «Сделать рилс»: она записывает MP4 прямо в браузере
+                (Chrome/Safari, ~10–15 секунд), скачивает обложку и копирует
+                подпись в буфер обмена.
               </p>
             </article>
             <article className="admin-card">

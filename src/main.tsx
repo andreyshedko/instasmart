@@ -34,7 +34,7 @@ import { applyLocalContent } from "./localContent";
 import { loadMoreCards, readFeedSources } from "./feed";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { useServiceWorkerUpdate } from "./useServiceWorkerUpdate";
-import { assetUrl, initNativeDeepLinks, publicOrigin } from "./native";
+import { assetUrl, initNativeDeepLinks, isNativeApp, publicOrigin } from "./native";
 import LegalPage from "./LegalPage";
 import ResetPasswordPage from "./ResetPasswordPage";
 import { downloadCardImage } from "./cardImage";
@@ -54,7 +54,8 @@ import { dueReview } from "./review";
 import { recommend } from "./recommend";
 import { ReadingDeck, type DeckNavigation } from "./ReadingDeck";
 
-const AdminApp = React.lazy(() => import("./admin"));
+const nativeApp = isNativeApp();
+const AdminApp = nativeApp ? null : React.lazy(() => import("./admin"));
 applyLocalContent();
 startCloudAutoSync();
 initMonitoring();
@@ -944,9 +945,11 @@ function App() {
                   <a className="pill" href="/terms">
                     Условия использования
                   </a>
-                  <a className="pill" href="/admin">
-                    Админ-панель
-                  </a>
+                  {!nativeApp && (
+                    <a className="pill" href="/admin">
+                      Админ-панель
+                    </a>
+                  )}
                 </>
               ) : modal === "clear" ? (
                 <>
@@ -1120,12 +1123,14 @@ void initNativeDeepLinks();
 const normalizedPath = location.pathname
   .replace(/\/index\.html$/, "")
   .replace(/\/+$/, "");
-const isAdmin = normalizedPath === "/admin";
+const isAdmin = !nativeApp && normalizedPath === "/admin";
+if (nativeApp && normalizedPath === "/admin")
+  history.replaceState(null, "", "/");
 const legal = normalizedPath === "/privacy" ? "privacy" : normalizedPath === "/terms" ? "terms" : null;
 const resetPassword = normalizedPath === "/reset-password";
 createRoot(document.getElementById("root")!).render(
   <ErrorBoundary>
-    {isAdmin ? (
+    {isAdmin && AdminApp ? (
       <React.Suspense
         fallback={<div className="fatal-error">Загрузка админ-панели…</div>}
       >

@@ -23,3 +23,16 @@ test("Android (Pixel 5): лайк и сохранение на мобильно�
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test("Android (native): админка скрыта и недоступна", async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as unknown as { Capacitor?: unknown }).Capacitor = {
+      isNativePlatform: () => true,
+    };
+  });
+  await page.goto(root + "/admin");
+  await expect(page.locator("[data-current=true] h1")).toContainText("Венере");
+  expect(new URL(page.url()).pathname).toBe("/");
+  await page.getByRole("button", { name: "Настройки", exact: true }).last().click();
+  await expect(page.getByRole("link", { name: "Админ-панель" })).toHaveCount(0);
+});
