@@ -199,6 +199,7 @@ export const api = {
       clientErrors: number;
       cardOverrides: number;
       feedSources: number;
+      pendingCards?: number;
       publishedCards: number;
     }>("/api/admin/stats"),
   adminCards: () =>
@@ -249,4 +250,14 @@ export const api = {
       method: "POST",
       body: { title, body },
     }),
+  adminIngest: () =>
+    apiRequest<{
+      added: number;
+      pending: number;
+      rejected: number;
+      skipped: number;
+      errors: number;
+      activeSources: number;
+      totalSources: number;
+    }>("/api/admin/ingest", { method: "POST" }),
 };

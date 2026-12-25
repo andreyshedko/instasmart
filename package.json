@@ -19,6 +19,7 @@
     "server": "node server/index.mjs",
     "test:api": "node --test server/api.test.mjs",
     "instagram:export": "node scripts/instagram-export.mjs",
+    "reels:export": "node scripts/reels-export.mjs",
     "store:assets": "node scripts/store-assets.mjs",
     "native:assets": "node scripts/native-assets.mjs"
   },

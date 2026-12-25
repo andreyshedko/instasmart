@@ -9,6 +9,8 @@ let base;
 let adminToken;
 let userToken;
 let illustrationMode = "openverse";
+let feedPayload = { cards: [] };
+const sourceFetch = async () => Response.json(feedPayload);
 const sentMails = [];
 const illustrationFetch = async (url) => {
   const target = String(url);
@@ -62,7 +64,7 @@ async function api(path, options = {}) {
 before(async () => {
   await initDb(pool);
   await pool.query(
-    "TRUNCATE users RESTART IDENTITY CASCADE; TRUNCATE cards; TRUNCATE deleted_cards; TRUNCATE feed_sources; TRUNCATE push_subscriptions; TRUNCATE client_errors; TRUNCATE settings; TRUNCATE rate_limits;",
+    "TRUNCATE users RESTART IDENTITY CASCADE; TRUNCATE cards; TRUNCATE deleted_cards; TRUNCATE feed_sources; TRUNCATE ingest_runs; TRUNCATE push_subscriptions; TRUNCATE client_errors; TRUNCATE settings; TRUNCATE rate_limits;",
   );
   process.env.GITHUB_CLIENT_ID = "client-id";
   process.env.GITHUB_CLIENT_SECRET = "client-secret";
@@ -94,6 +96,7 @@ before(async () => {
     vapid,
     githubFetch,
     illustrationFetch,
+    sourceFetch,
     mailer: async (message) => {
       sentMails.push(message);
     },
@@ -376,6 +379,99 @@ test("админ: карточки, источники, динамические
   await api("/api/admin/sources/server-source", { method: "DELETE", token: adminToken });
   const noSources = await api("/api/feed-sources");
   assert.equal(noSources.data.length, 0);
+});
+
+test("cron добавления карточек: источники, дубли и ручная модерация", async () => {
+  const baseCard = {
+    type: "fact",
+    category: "Космос",
+    title: "Автоматическая карточка из cron-теста",
+    content:
+      "Эта карточка пришла из тестового JSON-источника и должна автоматически попасть в публичный каталог после запуска cron-задачи.",
+    detail: "Подробное объяснение автоматической карточки для интеграционного теста импорта.",
+    url: "https://example.org/cron-card",
+    source: "Example · Cron",
+    color: "blue",
+    tags: ["cron", "автоимпорт"],
+    relatedCardIds: [],
+  };
+  const source = {
+    id: "cron-source",
+    name: "Cron feed",
+    url: "https://feeds.example.test/cards.json",
+    category: "Космос",
+    enabled: true,
+    kind: "json",
+    moderation: "auto",
+    params: { limit: 8 },
+  };
+  const saved = await api("/api/admin/sources/cron-source", {
+    method: "PUT",
+    token: adminToken,
+    body: source,
+  });
+  assert.equal(saved.status, 200);
+
+  feedPayload = {
+    cards: [
+      { ...baseCard, id: "cron-card-1" },
+      { ...baseCard, id: "cron-card-2" },
+    ],
+  };
+  process.env.CRON_SECRET = "cron-test-secret";
+  const denied = await api("/api/cron/cards");
+  assert.equal(denied.status, 401);
+  const run = await api("/api/cron/cards", {
+    headers: { Authorization: "Bearer cron-test-secret" },
+  });
+  assert.equal(run.status, 200);
+  assert.equal(run.data.added, 1);
+  assert.ok(run.data.rejected >= 1);
+  assert.equal(run.data.activeSources, 1);
+  const content = await api("/api/content");
+  assert.ok(content.data.cards.some((card) => card.id === "cron-card-1"));
+  assert.ok(!content.data.cards.some((card) => card.id === "cron-card-2"));
+
+  const second = await api("/api/cron/cards", {
+    headers: { Authorization: "Bearer cron-test-secret" },
+  });
+  assert.equal(second.status, 200);
+  assert.equal(second.data.added, 0);
+
+  feedPayload = {
+    cards: [
+      {
+        ...baseCard,
+        id: "cron-pending-1",
+        title: "Карточка на ручной модерации",
+        content: "Текст карточки, которая должна попасть на модерацию, а не в публичную ленту.",
+      },
+    ],
+  };
+  await api("/api/admin/sources/cron-source", {
+    method: "PUT",
+    token: adminToken,
+    body: { ...source, moderation: "manual" },
+  });
+  const manualRun = await api("/api/cron/cards", {
+    headers: { Authorization: "Bearer cron-test-secret" },
+  });
+  assert.equal(manualRun.status, 200);
+  assert.equal(manualRun.data.added, 0);
+  assert.equal(manualRun.data.pending, 1);
+  const contentAfter = await api("/api/content");
+  assert.ok(!contentAfter.data.cards.some((card) => card.id === "cron-pending-1"));
+  const adminCards = await api("/api/admin/cards", { token: adminToken });
+  const pending = adminCards.data.find((row) => row.raw.id === "cron-pending-1");
+  assert.ok(pending);
+  assert.equal(pending.published, false);
+  const stats = await api("/api/admin/stats", { token: adminToken });
+  assert.ok(stats.data.pendingCards >= 1);
+
+  await api("/api/admin/cards/cron-card-1", { method: "DELETE", token: adminToken });
+  await api("/api/admin/cards/cron-pending-1", { method: "DELETE", token: adminToken });
+  await api("/api/admin/sources/cron-source", { method: "DELETE", token: adminToken });
+  delete process.env.CRON_SECRET;
 });
 
 test("удаление аккаунта и ограниченный CORS", async () => {

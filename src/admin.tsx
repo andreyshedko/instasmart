@@ -1383,6 +1383,13 @@ export default function AdminApp() {
                 появится папка <code>instagram-export/</code> с изображениями,
                 captions.csv и captions.md.
               </p>
+              <p>
+                Для вертикальных Reels выполните <code>npm run reels:export</code>{" "}
+                — появятся MP4 1080×1920 с озвучкой (Milena, macOS), обложки и
+                подписи в <code>reels-export/</code>. Можно ограничить набор:
+                <code>npm run reels:export -- --limit 10</code> или{" "}
+                <code>--ids venus,octopus</code>.
+              </p>
             </article>
             <article className="admin-card">
               <h2><CheckCircle2 size={20} /> Локальные данные</h2>

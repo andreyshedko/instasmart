@@ -19,6 +19,7 @@ import {
 import { CATEGORIES, normalizeSource, validateCard } from "./validate.mjs";
 import { renderSharePng } from "./share.mjs";
 import { findIllustration } from "./illustration.mjs";
+import { ingestSources } from "./ingest.mjs";
 
 const rootDir = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
 const distDir = path.join(rootDir, "dist");
@@ -65,7 +66,7 @@ export async function ensureVapid(pool) {
   return { publicKey, privateKey, subject };
 }
 
-export function createApp({ pool, vapid, githubFetch, illustrationFetch, mailer }) {
+export function createApp({ pool, vapid, githubFetch, illustrationFetch, mailer, sourceFetch }) {
   const app = express();
   async function sendAppHtml(res, file) {
     try {
@@ -170,6 +171,14 @@ export function createApp({ pool, vapid, githubFetch, illustrationFetch, mailer 
       if (override.verificationStatus === "verified") result.push(override);
     }
     return result;
+  }
+
+  async function runIngest() {
+    return ingestSources({
+      pool,
+      mergedCards,
+      fetchImpl: sourceFetch ?? globalThis.fetch.bind(globalThis),
+    });
   }
 
   async function rateLimit(key, limit, windowSeconds) {
@@ -696,6 +705,19 @@ export function createApp({ pool, vapid, githubFetch, illustrationFetch, mailer 
     return due?.id ?? null;
   }
 
+  app.get("/api/cron/cards", async (req, res, next) => {
+    try {
+      const secret = process.env.CRON_SECRET || "";
+      if (!secret) return res.status(503).json({ error: "CRON_SECRET не настроен" });
+      if (req.headers.authorization !== "Bearer " + secret)
+        return res.status(401).json({ error: "Неверный секрет cron" });
+      const summary = await runIngest();
+      res.json(summary);
+    } catch (error) {
+      next(error);
+    }
+  });
+
   app.get("/api/cron/push", async (req, res, next) => {
     try {
       const secret = process.env.CRON_SECRET || "";
@@ -825,6 +847,17 @@ export function createApp({ pool, vapid, githubFetch, illustrationFetch, mailer 
         deepseekUrl: process.env.DEEPSEEK_API_URL,
       });
       res.json({ image });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post("/api/admin/ingest", admin, async (req, res, next) => {
+    try {
+      if (!(await rateLimit("ingest:" + req.user.id, 6, 600)))
+        return res.status(429).json({ error: "Слишком много запусков импорта" });
+      const summary = await runIngest();
+      res.json(summary);
     } catch (error) {
       next(error);
     }
@@ -966,12 +999,13 @@ export function createApp({ pool, vapid, githubFetch, illustrationFetch, mailer 
 
   app.get("/api/admin/stats", admin, async (_req, res, next) => {
     try {
-      const [users, subscriptions, errors, cardsCount, sourcesCount] = await Promise.all([
+      const [users, subscriptions, errors, cardsCount, sourcesCount, pendingCount] = await Promise.all([
         pool.query("SELECT count(*)::int AS count FROM users"),
         pool.query("SELECT count(*)::int AS count FROM push_subscriptions"),
         pool.query("SELECT count(*)::int AS count FROM client_errors"),
         pool.query("SELECT count(*)::int AS count FROM cards"),
         pool.query("SELECT count(*)::int AS count FROM feed_sources"),
+        pool.query("SELECT count(*)::int AS count FROM cards WHERE data->>'verificationStatus' = 'needs_review'"),
       ]);
       const published = await mergedCards();
       res.json({
@@ -980,6 +1014,7 @@ export function createApp({ pool, vapid, githubFetch, illustrationFetch, mailer 
         clientErrors: errors.rows[0].count,
         cardOverrides: cardsCount.rows[0].count,
         feedSources: sourcesCount.rows[0].count,
+        pendingCards: pendingCount.rows[0].count,
         publishedCards: published.length,
       });
     } catch (error) {

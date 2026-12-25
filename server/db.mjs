@@ -74,6 +74,16 @@ export async function initDb(pool) {
       data jsonb NOT NULL,
       updated_at timestamptz NOT NULL DEFAULT now()
     );
+    CREATE TABLE IF NOT EXISTS ingest_runs (
+      id bigserial PRIMARY KEY,
+      started_at timestamptz NOT NULL DEFAULT now(),
+      finished_at timestamptz,
+      status text NOT NULL DEFAULT 'ok',
+      added integer NOT NULL DEFAULT 0,
+      pending integer NOT NULL DEFAULT 0,
+      rejected integer NOT NULL DEFAULT 0,
+      details jsonb
+    );
     CREATE TABLE IF NOT EXISTS push_subscriptions (
       id bigserial PRIMARY KEY,
       endpoint text UNIQUE NOT NULL,
