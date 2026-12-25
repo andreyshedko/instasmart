@@ -146,7 +146,7 @@ export function AdminServerPanel() {
     try {
       const result = await api.adminIngest();
       setMessage(
-        `Источники проверены: добавлено ${result.added}, на модерации ${result.pending}, отклонено ${result.rejected}, ошибок источников ${result.errors} (активных источников: ${result.activeSources})`,
+        `Готово: из источников ${result.added}, автоматически ${result.auto?.added ?? 0}, на модерации ${result.pending + (result.auto?.pending ?? 0)}, отклонено ${result.rejected + (result.auto?.rejected ?? 0)}, ошибок источников ${result.errors}`,
       );
       await load().catch(() => undefined);
     } catch (error) {
@@ -232,7 +232,7 @@ export function AdminServerPanel() {
                 <RefreshCw size={15} /> Обновить статистику
               </button>
               <button type="button" className="admin-ghost" disabled={Boolean(busy)} onClick={() => void runIngest()}>
-                <RefreshCw size={15} /> {busy === "ingest" ? "Проверяем источники…" : "Добавить новые карточки из источников"}
+                <RefreshCw size={15} /> {busy === "ingest" ? "Добавляем карточки…" : "Добавить новые карточки"}
               </button>
               <button type="button" className="admin-ghost" disabled={Boolean(busy)} onClick={() => void sendTestPush()}>
                 <Bell size={15} /> Тестовое push-уведомление

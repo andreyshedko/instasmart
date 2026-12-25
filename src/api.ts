@@ -259,5 +259,12 @@ export const api = {
       errors: number;
       activeSources: number;
       totalSources: number;
+      auto?: {
+        added: number;
+        pending: number;
+        rejected: number;
+        skipped: number;
+        error?: string;
+      };
     }>("/api/admin/ingest", { method: "POST" }),
 };

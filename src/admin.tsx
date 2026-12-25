@@ -1385,8 +1385,8 @@ export default function AdminApp() {
               </p>
               <p>
                 Для вертикальных Reels выполните <code>npm run reels:export</code>{" "}
-                — появятся MP4 1080×1920 с озвучкой (Milena, macOS), обложки и
-                подписи в <code>reels-export/</code>. Можно ограничить набор:
+                — появятся MP4 1080×1920 без звука, обложки и подписи в{" "}
+                <code>reels-export/</code>. Можно ограничить набор:
                 <code>npm run reels:export -- --limit 10</code> или{" "}
                 <code>--ids venus,octopus</code>.
               </p>

@@ -11,6 +11,21 @@ let userToken;
 let illustrationMode = "openverse";
 let feedPayload = { cards: [] };
 const sourceFetch = async () => Response.json(feedPayload);
+let autoFeed = { feed: { dyk: [], onthisday: [] }, pages: {} };
+const autoFetch = async (url) => {
+  const target = String(url);
+  if (target.includes("/feed/featured/")) return Response.json(autoFeed.feed);
+  if (target.includes("action=query")) {
+    const title = new URL(target).searchParams.get("titles") || "";
+    const page = autoFeed.pages[title];
+    if (!page)
+      return Response.json({ query: { pages: { "-1": { title, missing: true } } } });
+    return Response.json({
+      query: { pages: { "1": { title, extract: page.extract, fullurl: page.url } } },
+    });
+  }
+  return new Response("not found", { status: 404 });
+};
 const sentMails = [];
 const illustrationFetch = async (url) => {
   const target = String(url);
@@ -97,6 +112,7 @@ before(async () => {
     githubFetch,
     illustrationFetch,
     sourceFetch,
+    autoFetch,
     mailer: async (message) => {
       sentMails.push(message);
     },
@@ -471,6 +487,79 @@ test("cron добавления карточек: источники, дубли
   await api("/api/admin/cards/cron-card-1", { method: "DELETE", token: adminToken });
   await api("/api/admin/cards/cron-pending-1", { method: "DELETE", token: adminToken });
   await api("/api/admin/sources/cron-source", { method: "DELETE", token: adminToken });
+  delete process.env.CRON_SECRET;
+});
+
+test("полностью автоматическое добавление карточек из Википедии", async () => {
+  process.env.CRON_SECRET = "cron-test-secret";
+  const previousCount = process.env.AUTO_CARDS_PER_DAY;
+  const previousModeration = process.env.AUTO_CARDS_MODERATION;
+  process.env.AUTO_CARDS_PER_DAY = "2";
+  delete process.env.AUTO_CARDS_MODERATION;
+  autoFeed = {
+    feed: {
+      dyk: [
+        {
+          text: "Тестовый факт: у осьминогов три сердца.",
+          html: '<a href="https://ru.wikipedia.org/wiki/Осьминог">Осьминог</a>',
+        },
+        {
+          text: "Тестовый факт: Венера вращается очень медленно.",
+          html: '<a href="https://ru.wikipedia.org/wiki/Венера">Венера</a>',
+        },
+      ],
+      onthisday: [],
+    },
+    pages: {
+      "Осьминог": {
+        extract:
+          "Осьминоги — отряд головоногих моллюсков. У них три сердца и голубая кровь, а щупальца могут двигаться независимо друг от друга.",
+        url: "https://ru.wikipedia.org/wiki/Осьминог",
+      },
+      "Венера": {
+        extract:
+          "Венера — вторая планета Солнечной системы. Она вращается вокруг оси очень медленно, а год на ней короче собственных суток.",
+        url: "https://ru.wikipedia.org/wiki/Венера",
+      },
+      "Марс": {
+        extract:
+          "Марс — четвёртая планета от Солнца. На нём находится самый высокий вулкан Солнечной системы — Олимп.",
+        url: "https://ru.wikipedia.org/wiki/Марс",
+      },
+    },
+  };
+  const response = await api("/api/cron/cards", {
+    headers: { Authorization: "Bearer cron-test-secret" },
+  });
+  assert.equal(response.status, 200);
+  assert.equal(response.data.auto.added, 2);
+  const added = (response.data.auto.details ?? []).filter((item) => item.status === "added");
+  assert.equal(added.length, 2);
+  const content = await api("/api/content");
+  assert.ok(added.every((item) => content.data.cards.some((card) => card.id === item.id)));
+  const repeat = await api("/api/cron/cards", {
+    headers: { Authorization: "Bearer cron-test-secret" },
+  });
+  assert.equal(repeat.data.auto.added, 0);
+
+  autoFeed.feed.dyk = [
+    {
+      text: "Тестовый факт: у Марса самый высокий вулкан.",
+      html: '<a href="https://ru.wikipedia.org/wiki/Марс">Марс</a>',
+    },
+  ];
+  const manual = await api("/api/admin/ingest", { method: "POST", token: adminToken });
+  assert.equal(manual.status, 200);
+  assert.equal(manual.data.auto.added, 1);
+
+  for (const item of [...added, ...(manual.data.auto.details ?? []).filter((d) => d.status === "added")]) {
+    await api("/api/admin/cards/" + item.id, { method: "DELETE", token: adminToken });
+  }
+  autoFeed = { feed: { dyk: [], onthisday: [] }, pages: {} };
+  if (previousCount === undefined) delete process.env.AUTO_CARDS_PER_DAY;
+  else process.env.AUTO_CARDS_PER_DAY = previousCount;
+  if (previousModeration === undefined) delete process.env.AUTO_CARDS_MODERATION;
+  else process.env.AUTO_CARDS_MODERATION = previousModeration;
   delete process.env.CRON_SECRET;
 });
 

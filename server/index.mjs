@@ -20,6 +20,7 @@ import { CATEGORIES, normalizeSource, validateCard } from "./validate.mjs";
 import { renderSharePng } from "./share.mjs";
 import { findIllustration } from "./illustration.mjs";
 import { ingestSources } from "./ingest.mjs";
+import { generateAutoCards } from "./autogen.mjs";
 
 const rootDir = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
 const distDir = path.join(rootDir, "dist");
@@ -66,7 +67,7 @@ export async function ensureVapid(pool) {
   return { publicKey, privateKey, subject };
 }
 
-export function createApp({ pool, vapid, githubFetch, illustrationFetch, mailer, sourceFetch }) {
+export function createApp({ pool, vapid, githubFetch, illustrationFetch, mailer, sourceFetch, autoFetch }) {
   const app = express();
   async function sendAppHtml(res, file) {
     try {
@@ -174,11 +175,29 @@ export function createApp({ pool, vapid, githubFetch, illustrationFetch, mailer,
   }
 
   async function runIngest() {
-    return ingestSources({
+    const summary = await ingestSources({
       pool,
       mergedCards,
       fetchImpl: sourceFetch ?? globalThis.fetch.bind(globalThis),
     });
+    let auto;
+    try {
+      auto = await generateAutoCards({
+        pool,
+        mergedCards,
+        fetchImpl: autoFetch ?? globalThis.fetch.bind(globalThis),
+      });
+    } catch (error) {
+      auto = {
+        added: 0,
+        pending: 0,
+        rejected: 0,
+        skipped: 0,
+        error: error instanceof Error ? error.message : String(error),
+        details: [],
+      };
+    }
+    return { ...summary, auto, ok: summary.ok && !auto.error };
   }
 
   async function rateLimit(key, limit, windowSeconds) {
