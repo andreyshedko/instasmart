@@ -10,3 +10,6 @@ android/app/src/main/assets/public/
 !.env.example
 !.env.vercel.example
 instagram-export/
+
+# iCloud conflict copies
+* [0-9].*
