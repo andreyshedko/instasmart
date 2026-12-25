@@ -35,6 +35,7 @@ if (!ffmpegOk || !ffprobeOk) {
 }
 
 const outDir = option("--out") || "reels-export";
+const TRANSITION = 0.36;
 const origin = new URL(process.env.VITE_APP_URL || "https://umlenta.app").origin;
 const tmpDir = `${outDir}/.tmp`;
 
@@ -314,13 +315,13 @@ function renderPng(svg, width = 1080) {
 function scenePlan(card) {
   const parts = splitContent(card.content);
   const scenes = [
-    { name: "hook", svg: hookSvg(card), duration: 2.4 },
+    { name: "hook", svg: hookSvg(card), duration: 2.5 },
     ...parts.map((part, index) => ({
       name: "main-" + (index + 1),
       svg: mainSvg(card, part, index, parts.length),
-      duration: Math.max(3.2, Math.min(4.8, part.split(/\s+/).length / 3.1 + 1.2)),
+      duration: Math.max(3.3, Math.min(4.8, part.split(/\s+/).length / 3.1 + 1.2)),
     })),
-    { name: "cta", svg: ctaSvg(card), duration: 2.2 },
+    { name: "cta", svg: ctaSvg(card), duration: 2.3 },
   ];
   let time = 0;
   for (const scene of scenes) {
@@ -385,7 +386,7 @@ for (let index = 0; index < selected.length; index++) {
     Buffer.concat([
       bgBuffer,
       ...sceneBuffers,
-      Buffer.from(JSON.stringify(plan.scenes.map((s) => [s.start, s.end]))),
+      Buffer.from(JSON.stringify(["fade-" + TRANSITION, ...plan.scenes.map((s) => [s.start, s.end])])),
     ]),
   );
   let duration = plan.duration;
@@ -410,18 +411,28 @@ for (let index = 0; index < selected.length; index++) {
     const filterParts = [
       `[0:v]zoompan=z='min(zoom+0.0003,1.09)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${frames}:s=1080x1920:fps=30[bg]`,
     ];
+    const last = plan.scenes.length - 1;
     for (let i = 0; i < plan.scenes.length; i++) {
       const scene = plan.scenes[i];
+      const fadeInStart = i === 0 ? 0 : scene.start;
+      const fadeInDuration = i === 0 ? 0.22 : TRANSITION;
+      const fadeOutStart = i === last ? scene.end - 0.22 : scene.end - TRANSITION;
+      const fadeOutDuration = i === last ? 0.22 : TRANSITION;
       filterParts.push(
-        `[${i + 1}:v]format=rgba,fade=t=in:st=${scene.start.toFixed(2)}:d=0.2:alpha=1,fade=t=out:st=${Math.max(scene.start, scene.end - 0.2).toFixed(2)}:d=0.2:alpha=1[s${i}]`,
+        `[${i + 1}:v]format=rgba,fade=t=in:st=${fadeInStart.toFixed(3)}:d=${fadeInDuration.toFixed(3)}:alpha=1,fade=t=out:st=${fadeOutStart.toFixed(3)}:d=${fadeOutDuration.toFixed(3)}:alpha=1[s${i}]`,
       );
     }
     let previous = "bg";
     for (let i = 0; i < plan.scenes.length; i++) {
       const scene = plan.scenes[i];
-      const label = i === plan.scenes.length - 1 ? "v" : "v" + i;
+      const label = i === last ? "v" : "v" + i;
+      const slide = i === 0 ? 0 : 22;
+      const yExpr =
+        slide > 0
+          ? `if(lt(t,${(scene.start + TRANSITION).toFixed(3)}),${slide}*(1-max(0,(t-${scene.start.toFixed(3)})/${TRANSITION})),0)`
+          : "0";
       filterParts.push(
-        `[${previous}][s${i}]overlay=x=0:y=0:enable='between(t,${scene.start.toFixed(2)},${scene.end.toFixed(2)})':format=auto[${label}]`,
+        `[${previous}][s${i}]overlay=x=0:y='${yExpr}':enable='between(t,${scene.start.toFixed(3)},${scene.end.toFixed(3)})':format=auto[${label}]`,
       );
       previous = label;
     }

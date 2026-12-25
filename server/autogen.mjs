@@ -243,8 +243,8 @@ export async function generateAutoCards({
       .replace(/[^\p{L}\p{N}]+/gu, " ")
       .trim();
   const seenIds = new Set(existingCards.map((card) => card.id));
-  const status =
-    process.env.AUTO_CARDS_MODERATION === "manual" ? "needs_review" : "verified";
+  // Автоматически добавленные карточки не публикуются сразу — только на модерацию.
+  const status = "needs_review";
   const details = [];
   let added = 0;
   let pending = 0;

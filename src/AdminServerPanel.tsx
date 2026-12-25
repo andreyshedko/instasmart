@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { Bell, CloudUpload, Database, LogIn, LogOut, RefreshCw } from "lucide-react";
+import { Bell, CheckCircle2, CloudUpload, Database, LogIn, LogOut, RefreshCw } from "lucide-react";
 import { api, getToken, githubStartUrl, serverEnabled, setToken, type ApiUser } from "./api";
 import { notifyAuthChange } from "./cloudSync";
 import { readAdminContent, readFeedCache } from "./localContent";
 import { readFeedSources } from "./feed";
+import type { RawContentCard } from "./content";
 import { refreshServerContent } from "./serverContent";
 
 interface Stats {
@@ -23,12 +24,20 @@ interface ErrorRow {
   created_at: string;
 }
 
+interface PendingCard {
+  raw: RawContentCard;
+  origin: string;
+  deleted: boolean;
+  published: boolean;
+}
+
 export function AdminServerPanel() {
   const [user, setUser] = useState<ApiUser | null>(null);
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
   const [stats, setStats] = useState<Stats | null>(null);
   const [errors, setErrors] = useState<ErrorRow[]>([]);
+  const [pending, setPending] = useState<PendingCard[]>([]);
 
   async function load() {
     const me = await api.me();
@@ -37,12 +46,18 @@ export function AdminServerPanel() {
       setMessage("Этот аккаунт не является администратором");
       return;
     }
-    const [nextStats, nextErrors] = await Promise.all([
+    const [nextStats, nextErrors, allCards] = await Promise.all([
       api.adminStats(),
       api.adminErrors(),
+      api.adminCards(),
     ]);
     setStats(nextStats);
     setErrors(nextErrors.slice(0, 20));
+    setPending(
+      allCards.filter(
+        (row) => !row.published && row.raw.verificationStatus === "needs_review",
+      ),
+    );
   }
 
   useEffect(() => {
@@ -61,6 +76,7 @@ export function AdminServerPanel() {
     setUser(null);
     setStats(null);
     setErrors([]);
+    setPending([]);
     setMessage("Сессия завершена");
   }
 
@@ -146,11 +162,38 @@ export function AdminServerPanel() {
     try {
       const result = await api.adminIngest();
       setMessage(
-        `Готово: из источников ${result.added}, автоматически ${result.auto?.added ?? 0}, на модерации ${result.pending + (result.auto?.pending ?? 0)}, отклонено ${result.rejected + (result.auto?.rejected ?? 0)}, ошибок источников ${result.errors}`,
+        `Готово: отправлено на модерацию ${result.pending + (result.auto?.pending ?? 0)} (из источников ${result.pending}, автоматически ${result.auto?.pending ?? 0}), отклонено ${result.rejected + (result.auto?.rejected ?? 0)}, ошибок источников ${result.errors}`,
       );
       await load().catch(() => undefined);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Ошибка импорта карточек");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function approveCard(card: RawContentCard) {
+    setBusy("moderation:" + card.id);
+    try {
+      await api.adminSaveCard({ ...card, verificationStatus: "verified" });
+      await refreshServerContent();
+      await load();
+      setMessage(`Карточка опубликована: ${card.title}`);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Ошибка публикации карточки");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function rejectCard(card: RawContentCard) {
+    setBusy("moderation:" + card.id);
+    try {
+      await api.adminDeleteCard(card.id);
+      await load();
+      setMessage(`Карточка отклонена: ${card.title}`);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Ошибка отклонения карточки");
     } finally {
       setBusy("");
     }
@@ -245,6 +288,49 @@ export function AdminServerPanel() {
               Локальных правок к публикации: {readAdminContent().cards.length}; скрытых
               базовых: {readAdminContent().deleted.length}; кэш лент: {readFeedCache().length}.
             </p>
+          </div>
+          <div className="admin-card">
+            <h2><CheckCircle2 size={20} /> Карточки на модерации ({pending.length})</h2>
+            {!pending.length && (
+              <p className="admin-muted">
+                Новых карточек на модерации нет. Автоматически добавленные карточки и карточки из источников появляются здесь и не публикуются до одобрения.
+              </p>
+            )}
+            {pending.map((row) => (
+              <article className="admin-error-row" key={row.raw.id}>
+                <strong>{row.raw.title}</strong>
+                <span>
+                  {row.raw.category} · {row.raw.type} · {row.raw.source}
+                  {row.raw.url ? (
+                    <>
+                      {" · "}
+                      <a href={row.raw.url} target="_blank" rel="noreferrer">
+                        источник
+                      </a>
+                    </>
+                  ) : null}
+                </span>
+                <p className="admin-muted">{row.raw.content}</p>
+                <div className="admin-form-actions">
+                  <button
+                    type="button"
+                    className="admin-primary"
+                    disabled={Boolean(busy)}
+                    onClick={() => void approveCard(row.raw)}
+                  >
+                    <CheckCircle2 size={15} /> Опубликовать
+                  </button>
+                  <button
+                    type="button"
+                    className="admin-ghost danger"
+                    disabled={Boolean(busy)}
+                    onClick={() => void rejectCard(row.raw)}
+                  >
+                    Отклонить
+                  </button>
+                </div>
+              </article>
+            ))}
           </div>
           <div className="admin-card">
             <h2><Bell size={20} /> Последние ошибки клиентов ({errors.length})</h2>

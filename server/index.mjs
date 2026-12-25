@@ -21,6 +21,7 @@ import { renderSharePng } from "./share.mjs";
 import { findIllustration } from "./illustration.mjs";
 import { ingestSources } from "./ingest.mjs";
 import { generateAutoCards } from "./autogen.mjs";
+import { generateReferenceCards } from "./reference.mjs";
 
 const rootDir = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
 const distDir = path.join(rootDir, "dist");
@@ -180,23 +181,31 @@ export function createApp({ pool, vapid, githubFetch, illustrationFetch, mailer,
       mergedCards,
       fetchImpl: sourceFetch ?? globalThis.fetch.bind(globalThis),
     });
-    let auto;
+    const fetcher = autoFetch ?? globalThis.fetch.bind(globalThis);
+    let wiki = { added: 0, pending: 0, rejected: 0, skipped: 0, details: [] };
+    let reference = { pending: 0, rejected: 0, skipped: 0, byCategory: {}, details: [] };
     try {
-      auto = await generateAutoCards({
-        pool,
-        mergedCards,
-        fetchImpl: autoFetch ?? globalThis.fetch.bind(globalThis),
-      });
+      wiki = await generateAutoCards({ pool, mergedCards, fetchImpl: fetcher });
     } catch (error) {
-      auto = {
-        added: 0,
-        pending: 0,
-        rejected: 0,
-        skipped: 0,
-        error: error instanceof Error ? error.message : String(error),
-        details: [],
-      };
+      wiki.error = error instanceof Error ? error.message : String(error);
     }
+    try {
+      reference = await generateReferenceCards({ pool, mergedCards, fetchImpl: fetcher });
+    } catch (error) {
+      reference.error = error instanceof Error ? error.message : String(error);
+    }
+    const auto = {
+      added: 0,
+      pending: (wiki.pending ?? 0) + (reference.pending ?? 0),
+      rejected: (wiki.rejected ?? 0) + (reference.rejected ?? 0),
+      skipped: (wiki.skipped ?? 0) + (reference.skipped ?? 0),
+      details: [...(wiki.details ?? []), ...(reference.details ?? [])],
+      wiki,
+      reference,
+      ...(wiki.error || reference.error
+        ? { error: wiki.error || reference.error }
+        : {}),
+    };
     return { ...summary, auto, ok: summary.ok && !auto.error };
   }
 

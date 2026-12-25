@@ -107,6 +107,7 @@ test("админка: серверная вкладка показывает с�
       },
     ]),
   );
+  await page.route("**/api/admin/cards", (route) => json(route, []));
   await page.route("**/api/admin/push/test", (route) =>
     json(route, { sent: 1, failed: 0, total: 2 }),
   );

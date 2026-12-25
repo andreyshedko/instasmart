@@ -104,8 +104,8 @@ async function fetchSource(source, fetchImpl, timeoutMs = 10_000) {
 
 /**
  * Fetches all enabled JSON feed sources from the database and adds new cards
- * to the `cards` table. Sources with moderation="auto" are published at once,
- * sources with moderation="manual" are stored as needs_review (not public).
+ * to the `cards` table. Every new card is stored as needs_review (not public)
+ * until an administrator approves it.
  */
 export async function ingestSources({
   pool,
@@ -174,7 +174,8 @@ export async function ingestSources({
       const list = await fetchSource(source, fetchImpl);
       detail.fetched = list.length;
       const accepted = [];
-      const status = source.moderation === "manual" ? "needs_review" : "verified";
+      // Все новые карточки из cron/источников попадают на модерацию.
+      const status = "needs_review";
       for (const item of list) {
         try {
           if (!item || typeof item !== "object" || Array.isArray(item))

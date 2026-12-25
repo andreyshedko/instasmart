@@ -15,6 +15,12 @@ let autoFeed = { feed: { dyk: [], onthisday: [] }, pages: {} };
 const autoFetch = async (url) => {
   const target = String(url);
   if (target.includes("/feed/featured/")) return Response.json(autoFeed.feed);
+  if (target === "https://ref.example.test/space") {
+    return new Response(
+      "<html><head><title>Космос и звёзды | Тест</title></head><body><article><h1>Космос и звёзды</h1><p>Космос — это огромное пространство за пределами Земли, где находятся планеты, звёзды и галактики. Наблюдения за космосом помогают учёным проверять физические законы и понимать устройство Вселенной.</p><p>Современные телескопы изучают свет далёких объектов и рассказывают, как формировались звёзды и галактики.</p></article></body></html>",
+      { status: 200, headers: { "content-type": "text/html; charset=utf-8" } },
+    );
+  }
   if (target.includes("action=query")) {
     const title = new URL(target).searchParams.get("titles") || "";
     const page = autoFeed.pages[title];
@@ -397,13 +403,13 @@ test("админ: карточки, источники, динамические
   assert.equal(noSources.data.length, 0);
 });
 
-test("cron добавления карточек: источники, дубли и ручная модерация", async () => {
+test("cron добавления карточек: источники, дубли и модерация", async () => {
   const baseCard = {
     type: "fact",
     category: "Космос",
     title: "Автоматическая карточка из cron-теста",
     content:
-      "Эта карточка пришла из тестового JSON-источника и должна автоматически попасть в публичный каталог после запуска cron-задачи.",
+      "Эта карточка пришла из тестового JSON-источника и должна попасть на модерацию после запуска cron-задачи.",
     detail: "Подробное объяснение автоматической карточки для интеграционного теста импорта.",
     url: "https://example.org/cron-card",
     source: "Example · Cron",
@@ -441,34 +447,44 @@ test("cron добавления карточек: источники, дубли
     headers: { Authorization: "Bearer cron-test-secret" },
   });
   assert.equal(run.status, 200);
-  assert.equal(run.data.added, 1);
+  assert.equal(run.data.added, 0);
+  assert.equal(run.data.pending, 1);
   assert.ok(run.data.rejected >= 1);
   assert.equal(run.data.activeSources, 1);
   const content = await api("/api/content");
-  assert.ok(content.data.cards.some((card) => card.id === "cron-card-1"));
+  assert.ok(!content.data.cards.some((card) => card.id === "cron-card-1"));
   assert.ok(!content.data.cards.some((card) => card.id === "cron-card-2"));
+
+  const adminCards = await api("/api/admin/cards", { token: adminToken });
+  const pending = adminCards.data.find((row) => row.raw.id === "cron-card-1");
+  assert.ok(pending);
+  assert.equal(pending.published, false);
 
   const second = await api("/api/cron/cards", {
     headers: { Authorization: "Bearer cron-test-secret" },
   });
   assert.equal(second.status, 200);
-  assert.equal(second.data.added, 0);
+  assert.equal(second.data.pending, 0);
+
+  const approved = await api("/api/admin/cards/cron-card-1", {
+    method: "PUT",
+    token: adminToken,
+    body: { ...pending.raw, verificationStatus: "verified" },
+  });
+  assert.equal(approved.status, 200);
+  const contentAfterApprove = await api("/api/content");
+  assert.ok(contentAfterApprove.data.cards.some((card) => card.id === "cron-card-1"));
 
   feedPayload = {
     cards: [
       {
         ...baseCard,
         id: "cron-pending-1",
-        title: "Карточка на ручной модерации",
+        title: "Ещё одна карточка на модерации",
         content: "Текст карточки, которая должна попасть на модерацию, а не в публичную ленту.",
       },
     ],
   };
-  await api("/api/admin/sources/cron-source", {
-    method: "PUT",
-    token: adminToken,
-    body: { ...source, moderation: "manual" },
-  });
   const manualRun = await api("/api/cron/cards", {
     headers: { Authorization: "Bearer cron-test-secret" },
   });
@@ -477,10 +493,6 @@ test("cron добавления карточек: источники, дубли
   assert.equal(manualRun.data.pending, 1);
   const contentAfter = await api("/api/content");
   assert.ok(!contentAfter.data.cards.some((card) => card.id === "cron-pending-1"));
-  const adminCards = await api("/api/admin/cards", { token: adminToken });
-  const pending = adminCards.data.find((row) => row.raw.id === "cron-pending-1");
-  assert.ok(pending);
-  assert.equal(pending.published, false);
   const stats = await api("/api/admin/stats", { token: adminToken });
   assert.ok(stats.data.pendingCards >= 1);
 
@@ -490,12 +502,10 @@ test("cron добавления карточек: источники, дубли
   delete process.env.CRON_SECRET;
 });
 
-test("полностью автоматическое добавление карточек из Википедии", async () => {
+test("автодобавление из Википедии отправляет карточки на модерацию", async () => {
   process.env.CRON_SECRET = "cron-test-secret";
   const previousCount = process.env.AUTO_CARDS_PER_DAY;
-  const previousModeration = process.env.AUTO_CARDS_MODERATION;
   process.env.AUTO_CARDS_PER_DAY = "2";
-  delete process.env.AUTO_CARDS_MODERATION;
   autoFeed = {
     feed: {
       dyk: [
@@ -532,15 +542,32 @@ test("полностью автоматическое добавление ка�
     headers: { Authorization: "Bearer cron-test-secret" },
   });
   assert.equal(response.status, 200);
-  assert.equal(response.data.auto.added, 2);
-  const added = (response.data.auto.details ?? []).filter((item) => item.status === "added");
-  assert.equal(added.length, 2);
+  assert.equal(response.data.auto.added, 0);
+  assert.equal(response.data.auto.pending, 2);
+  const pendingItems = (response.data.auto.wiki.details ?? []).filter(
+    (item) => item.status === "pending",
+  );
+  assert.equal(pendingItems.length, 2);
   const content = await api("/api/content");
-  assert.ok(added.every((item) => content.data.cards.some((card) => card.id === item.id)));
+  assert.ok(pendingItems.every((item) => !content.data.cards.some((card) => card.id === item.id)));
+
+  const adminCards = await api("/api/admin/cards", { token: adminToken });
+  const firstPending = adminCards.data.find((row) => row.raw.id === pendingItems[0].id);
+  assert.ok(firstPending);
+  assert.equal(firstPending.published, false);
+  const approved = await api("/api/admin/cards/" + pendingItems[0].id, {
+    method: "PUT",
+    token: adminToken,
+    body: { ...firstPending.raw, verificationStatus: "verified" },
+  });
+  assert.equal(approved.status, 200);
+  const contentPublished = await api("/api/content");
+  assert.ok(contentPublished.data.cards.some((card) => card.id === pendingItems[0].id));
+
   const repeat = await api("/api/cron/cards", {
     headers: { Authorization: "Bearer cron-test-secret" },
   });
-  assert.equal(repeat.data.auto.added, 0);
+  assert.equal(repeat.data.auto.pending, 0);
 
   autoFeed.feed.dyk = [
     {
@@ -550,16 +577,64 @@ test("полностью автоматическое добавление ка�
   ];
   const manual = await api("/api/admin/ingest", { method: "POST", token: adminToken });
   assert.equal(manual.status, 200);
-  assert.equal(manual.data.auto.added, 1);
+  assert.equal(manual.data.auto.pending, 1);
+  const manualItem = (manual.data.auto.wiki.details ?? []).find(
+    (item) => item.status === "pending",
+  );
+  assert.ok(manualItem);
 
-  for (const item of [...added, ...(manual.data.auto.details ?? []).filter((d) => d.status === "added")]) {
+  for (const item of [pendingItems[0], pendingItems[1], manualItem]) {
     await api("/api/admin/cards/" + item.id, { method: "DELETE", token: adminToken });
   }
   autoFeed = { feed: { dyk: [], onthisday: [] }, pages: {} };
   if (previousCount === undefined) delete process.env.AUTO_CARDS_PER_DAY;
   else process.env.AUTO_CARDS_PER_DAY = previousCount;
-  if (previousModeration === undefined) delete process.env.AUTO_CARDS_MODERATION;
-  else process.env.AUTO_CARDS_MODERATION = previousModeration;
+  delete process.env.CRON_SECRET;
+});
+
+test("автодобавление берёт источники из каждой категории и отправляет на модерацию", async () => {
+  process.env.CRON_SECRET = "cron-test-secret";
+  const previousCount = process.env.AUTO_CARDS_PER_DAY;
+  const previousPerCategory = process.env.AUTO_CARDS_PER_CATEGORY;
+  process.env.AUTO_CARDS_PER_DAY = "0";
+  process.env.AUTO_CARDS_PER_CATEGORY = "1";
+  await pool.query("DELETE FROM feed_sources");
+  await api("/api/admin/sources/ref-space", {
+    method: "PUT",
+    token: adminToken,
+    body: {
+      id: "ref-space",
+      name: "Тестовый справочный источник",
+      url: "https://ref.example.test/space",
+      category: "Космос",
+      enabled: false,
+      kind: "reference",
+      params: { limit: 5 },
+    },
+  });
+  const run = await api("/api/cron/cards", {
+    headers: { Authorization: "Bearer cron-test-secret" },
+  });
+  assert.equal(run.status, 200);
+  assert.equal(run.data.auto.reference.pending, 1);
+  assert.equal(run.data.auto.reference.byCategory["Космос"], "pending");
+  const item = (run.data.auto.reference.details ?? []).find((d) => d.status === "pending");
+  assert.ok(item);
+  const content = await api("/api/content");
+  assert.ok(!content.data.cards.some((card) => card.id === item.id));
+  const adminCards = await api("/api/admin/cards", { token: adminToken });
+  const row = adminCards.data.find((entry) => entry.raw.id === item.id);
+  assert.ok(row);
+  assert.equal(row.published, false);
+  assert.equal(row.raw.verificationStatus, "needs_review");
+
+  await api("/api/admin/cards/" + item.id, { method: "DELETE", token: adminToken });
+  await pool.query("DELETE FROM feed_sources");
+  await ensureUsedSources(pool);
+  if (previousCount === undefined) delete process.env.AUTO_CARDS_PER_DAY;
+  else process.env.AUTO_CARDS_PER_DAY = previousCount;
+  if (previousPerCategory === undefined) delete process.env.AUTO_CARDS_PER_CATEGORY;
+  else process.env.AUTO_CARDS_PER_CATEGORY = previousPerCategory;
   delete process.env.CRON_SECRET;
 });
 

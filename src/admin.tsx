@@ -523,6 +523,16 @@ export default function AdminApp() {
     }
   }
 
+  async function syncSource(source: FeedSource, removed = false) {
+    if (!getToken()) return;
+    try {
+      if (removed) await api.adminDeleteSource(source.id);
+      else await api.adminSaveSource(source);
+    } catch {
+      /* Локальная копия сохранена; сервер можно синхронизировать кнопкой «Опубликовать источники». */
+    }
+  }
+
   function saveSource(event: FormEvent) {
     event.preventDefault();
     if (!sourceForm) return;
@@ -550,10 +560,12 @@ export default function AdminApp() {
         )
       : [...sources, { ...sourceForm, name: sourceForm.name.trim(), url: sourceForm.url.trim(), params: { ...sourceForm.params } }];
     saveFeedSources(list);
+    const savedSource = list.find((item) => item.id === sourceForm.id);
+    if (savedSource) void syncSource(savedSource);
     setSourceForm(null);
     setSourceError("");
     refresh();
-    notify("Источник сохранён");
+    notify(getToken() ? "Источник сохранён и отправлен на сервер" : "Источник сохранён локально");
   }
 
   async function checkSource(source: FeedSource) {
@@ -1255,13 +1267,13 @@ export default function AdminApp() {
                                   aria-label={"Включить источник " + source.name}
                                   checked={source.enabled}
                                   onChange={(event) => {
+                                    const nextSource = { ...source, enabled: event.target.checked };
                                     saveFeedSources(
                                       sources.map((item) =>
-                                        item.id === source.id
-                                          ? { ...item, enabled: event.target.checked }
-                                          : item,
+                                        item.id === source.id ? nextSource : item,
                                       ),
                                     );
+                                    void syncSource(nextSource);
                                     refresh();
                                   }}
                                 />
@@ -1293,6 +1305,7 @@ export default function AdminApp() {
                             className="admin-ghost danger"
                             onClick={() => {
                               saveFeedSources(sources.filter((item) => item.id !== source.id));
+                              void syncSource(source, true);
                               refresh();
                               notify("Источник удалён");
                             }}
