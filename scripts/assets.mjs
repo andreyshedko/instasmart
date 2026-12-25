@@ -147,11 +147,13 @@ async function poster(card, height) {
 
 await mkdir("public/share", { recursive: true });
 const icon = await readFile("public/icon.svg", "utf8");
+await mkdir("public/brand", { recursive: true });
+await writeFile("public/brand/icon.svg", icon);
 for (const size of [180, 192, 512]) {
   const png = new Resvg(icon, { fitTo: { mode: "width", value: size } })
     .render()
     .asPng();
-  await writeFile("public/icon-" + size + ".png", png);
+  await writeFile("public/brand/icon-" + size + ".png", png);
 }
 const faviconPngs = {};
 for (const size of [16, 32]) {
@@ -159,7 +161,7 @@ for (const size of [16, 32]) {
     .render()
     .asPng();
   faviconPngs[size] = png;
-  await writeFile("public/favicon-" + size + ".png", png);
+  await writeFile("public/brand/favicon-" + size + ".png", png);
 }
 {
   const png = faviconPngs[32];
@@ -175,7 +177,7 @@ for (const size of [16, 32]) {
   header.writeUInt16LE(32, 12);
   header.writeUInt32LE(png.length, 14);
   header.writeUInt32LE(22, 18);
-  await writeFile("public/favicon.ico", Buffer.concat([header, png]));
+  await writeFile("public/brand/favicon.ico", Buffer.concat([header, png]));
 }
 {
   const iconB64 = "data:image/svg+xml;base64," + Buffer.from(icon).toString("base64");

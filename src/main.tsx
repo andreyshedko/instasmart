@@ -407,7 +407,7 @@ function App() {
       </a>
       <aside>
         <a className="brand" href="/">
-          <img className="brand-icon" src="/icon.svg?v=2" alt="" width={38} height={38} />
+          <img className="brand-icon" src="/brand/icon.svg" alt="" width={38} height={38} />
           умлента<span className="dot">.</span>
         </a>
         <p className="tagline">Листай с пользой</p>
@@ -443,7 +443,7 @@ function App() {
       <main id="main-content" tabIndex={-1}>
         <header>
           <span className="mobile-brand">
-            <img src="/icon.svg?v=2" alt="" width={30} height={30} />
+            <img src="/brand/icon.svg" alt="" width={30} height={30} />
             умлента.
           </span>
           <div className="modes" role="group" aria-label="Режим ленты">

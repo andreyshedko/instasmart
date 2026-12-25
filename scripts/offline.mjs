@@ -24,7 +24,7 @@ await writeFile('dist/terms/index.html',template.replace(/<title>.*?<\/title>/,'
 await mkdir('dist/reset-password',{recursive:true})
 await writeFile('dist/reset-password/index.html',template.replace(/<title>.*?<\/title>/,'<title>Смена пароля · УмЛента</title>').replace('</head>','<meta name="robots" content="noindex"/></head>'))
 const assets=(await readdir('dist/assets')).map(file=>'/assets/'+file)
-const urls=['/','/admin/','/privacy/','/terms/','/reset-password/',...cardUrls,'/robots.txt','/favicon.ico?v=2','/favicon-16.png?v=2','/favicon-32.png?v=2','/logo.svg','/logo-white.svg','/icon.svg?v=2','/icon-180.png?v=2','/icon-192.png?v=2','/icon-512.png?v=2','/manifest.json?v=2','/splash-1170x2532.png','/splash-1290x2796.png','/splash-1536x2048.png',...assets]
+const urls=['/','/admin/','/privacy/','/terms/','/reset-password/',...cardUrls,'/robots.txt','/brand/favicon.ico','/brand/favicon-16.png','/brand/favicon-32.png','/logo.svg','/logo-white.svg','/brand/icon.svg','/brand/icon-180.png','/brand/icon-192.png','/brand/icon-512.png','/manifest.json','/splash-1170x2532.png','/splash-1290x2796.png','/splash-1536x2048.png',...assets]
 const fileHashes=[]
 for(const url of urls){
   const relative=url==='/'?'index.html':(url.endsWith('/')?url.slice(1)+'index.html':url.slice(1))
@@ -84,7 +84,7 @@ self.addEventListener('push', event => {
   try { data = event.data ? event.data.json() : {} } catch {}
   const title = data.title || 'УмЛента'
   const body = data.body || 'Новая идея уже ждёт в ленте'
-  event.waitUntil(self.registration.showNotification(title, { body, icon: '/icon-192.png?v=2', badge: '/icon-192.png?v=2', tag: 'curious-reminder', data: { url: data.url || '/' } }))
+  event.waitUntil(self.registration.showNotification(title, { body, icon: '/brand/icon-192.png', badge: '/brand/icon-192.png', tag: 'curious-reminder', data: { url: data.url || '/' } }))
 })
 self.addEventListener('notificationclick', event => {
   event.notification.close()
