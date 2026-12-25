@@ -3,21 +3,12 @@
 Здесь лежат материалы для Google Play и App Store, а также инструкции по сборке нативных приложений Capacitor.
 
 
-## RuStore (первый приоритет)
-
-- Тексты и чек-лист: `store/rustore/listing.md`.
-- Иконка: `store/rustore/icon-512.png`; скриншоты 16:9 (1080×1920): `store/rustore/screenshots/`.
-- Для загрузки использовать подписанный APK: `android/app/build/outputs/apk/release/app-release.apk`.
-- Регистрация в RuStore Консоли бесплатная (VK ID); физлицу-резиденту РФ нужен VK Бизнес ID, подтверждённый через Госуслуги. Закрытое тестирование 12 тестеров не требуется.
-- После публикации APK при необходимости добавить SHA-256 upload-сертификата в `ANDROID_CERT_SHA256` и передеплоить сайт — для App Links.
-
 ## Структура
 
-- `store/rustore/listing.md` — карточка RuStore, комментарии модераторам, сборка APK.
 - `store/google-play/listing.md` — название, описания, Data Safety, контент-рейтинг.
-- `store/google-play/icon-512.png` — иконка 512×512 без альфа-канала.
+- `store/google-play/icon-512.png` — иконка 512×512, 32-bit PNG с альфа-каналом.
 - `store/google-play/feature-graphic.png` — feature graphic 1024×500.
-- `store/google-play/screenshots/` — 4 скриншота телефона 1170×2532.
+- `store/google-play/screenshots/` — 4 скриншота телефона 1080×1920 (9:16).
 - `store/app-store/listing.md` — название, подзаголовок, описание, ключевые слова, App Privacy.
 - `store/app-store/icon-1024.png` — иконка 1024×1024 без альфа-канала.
 - `store/app-store/screenshots/6.7/` — 4 скриншота 1290×2796 (iPhone 6.7").
@@ -120,13 +111,16 @@ ANDROID_PACKAGE_NAME=ru.umlenta.app
 
 ## Чек-лист публикации в Google Play
 
-1. Оплатить регистрацию ($25 разово), пройти верификацию личности.
-2. Создать приложение: `ru.umlenta.app`, язык по умолчанию — русский.
-3. Загрузить `app-release.aab` в Internal testing / Closed testing.
-4. Закрытое тестирование: **12 тестеров, 14 дней** (для новых личных аккаунтов), затем Production.
-5. Заполнить Store listing (`store/google-play/listing.md`), графику, Data Safety, Content rating, Target audience (13+), Ads = No.
-6. Указать privacy policy: `https://umlenta.app/privacy`, support email (завести `support@umlenta.app`).
-7. После Play App Signing прописать SHA-256 в `ANDROID_CERT_SHA256` и проверить App Links.
+1. **Аккаунт Play Console**: оплатить $25 разово, заполнить платёжный профиль (юридическое имя и адрес), пройти верификацию личности по документу, подтвердить email и телефон по OTP.
+2. **Проверка устройства**: для нового личного аккаунта подтвердить доступ к физическому Android-устройству (Android 10+) через приложение Play Console.
+3. **Создать приложение**: название «УмЛента», язык по умолчанию — русский, тип «Приложение», бесплатное, без рекламы и покупок.
+4. **Загрузить AAB** `android/app/build/outputs/bundle/release/app-release.aab` (новые приложения принимаются только в AAB, не APK) во внутреннее тестирование (Internal testing), затем в закрытое (Closed testing).
+5. **Закрытое тестирование**: для личных аккаунтов, созданных после 13.11.2023 — минимум **12 тестеров**, непрерывно подписанных на закрытый тест **14 дней**. Затем на дашборде нажать «Подать заявку на доступ к продакшену» и ответить на вопросы.
+6. **Store listing**: тексты из `store/google-play/listing.md`, иконка 512×512 (32-bit PNG с альфой), feature graphic 1024×500 (24-bit PNG/JPEG без альфы), 4 скриншота 1080×1920 (9:16, без альфы). Добавить alt-текст к графике.
+7. **App content**: Privacy Policy `https://umlenta.app/privacy`; App access — «все функции доступны без ограничений» (аккаунт опционален); Ads — нет; In-app purchases — нет; Data safety — по таблице из `listing.md`; Content rating — по анкете IARC (насилия/контента 18+ нет); Target audience — 13+; реклама и монетизация — нет.
+8. **Контакты**: email поддержки (завести `support@umlenta.app`), сайт `https://umlenta.app`.
+9. **Публикация**: после одобрения продакшена выпустить Production-релиз; ревью обычно до 7 дней.
+10. **Play App Signing**: после загрузки AAB Google подписывает приложение своим app signing ключом. Взять SHA-256 из Play Console → Setup → App signing и добавить в Vercel env `ANDROID_CERT_SHA256`, передеплоить сайт — для App Links.
 
 ## Чек-лист публикации в App Store
 

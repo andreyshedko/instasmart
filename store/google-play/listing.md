@@ -43,9 +43,9 @@ Package: `ru.umlenta.app`
 
 ## Графика
 
-- Иконка приложения: `store/google-play/icon-512.png` (512×512 PNG, без альфа-канала)
+- Иконка приложения: `store/google-play/icon-512.png` (512×512, 32-bit PNG с альфа-каналом, до 1 МБ)
 - Feature graphic: `store/google-play/feature-graphic.png` (1024×500)
-- Phone screenshots (4): `store/google-play/screenshots/01-feed.png`, `02-details.png`, `03-saved.png`, `04-topics.png` (1170×2532)
+- Phone screenshots (4): `store/google-play/screenshots/01-feed.png`, `02-details.png`, `03-saved.png`, `04-topics.png` (1080×1920, 9:16, PNG без альфа-канала)
 
 ## Data safety (черновик)
 
