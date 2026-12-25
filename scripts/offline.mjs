@@ -84,7 +84,9 @@ self.addEventListener('push', event => {
   try { data = event.data ? event.data.json() : {} } catch {}
   const title = data.title || 'УмЛента'
   const body = data.body || 'Новая идея уже ждёт в ленте'
-  event.waitUntil(self.registration.showNotification(title, { body, icon: '/brand/icon-white-192.png', badge: '/brand/icon-white-192.png', tag: 'curious-reminder', data: { url: data.url || '/' } }))
+  const icon = data.icon || '/brand/icon-white-192.png'
+  const badge = data.badge || '/brand/icon-white-192.png'
+  event.waitUntil(self.registration.showNotification(title, { body, icon, badge, tag: 'curious-reminder', data: { url: data.url || '/' } }))
 })
 self.addEventListener('notificationclick', event => {
   event.notification.close()

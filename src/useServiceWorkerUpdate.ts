@@ -16,7 +16,7 @@ export function useServiceWorkerUpdate() {
     navigator.serviceWorker.addEventListener("controllerchange", onChange);
     const register = () => {
       navigator.serviceWorker
-        .register("/sw.js")
+        .register("/sw.js?v=2", { updateViaCache: "none" })
         .then((registration) => {
           if (!cancelled && registration.waiting && hadController)
             setUpdateReady(true);

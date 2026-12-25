@@ -682,6 +682,8 @@ export function createApp({ pool, vapid, githubFetch, illustrationFetch, mailer 
           title: "Вспомнить прочитанное",
           body: card.title,
           url: "/card/" + card.id,
+          icon: "/brand/icon-white-192.png",
+          badge: "/brand/icon-white-192.png",
         });
         let delivered = false;
         for (const row of rows) {
@@ -733,7 +735,13 @@ export function createApp({ pool, vapid, githubFetch, illustrationFetch, mailer 
         try {
           await webpush.sendNotification(
             row.subscription,
-            JSON.stringify({ title, body, url: "/" }),
+            JSON.stringify({
+              title,
+              body,
+              url: "/",
+              icon: "/brand/icon-white-192.png",
+              badge: "/brand/icon-white-192.png",
+            }),
           );
           sent++;
         } catch (error) {
