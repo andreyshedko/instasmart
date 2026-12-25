@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { AdminServerPanel } from "./AdminServerPanel";
 import { exportAnalytics } from "./analyticsExport";
 import { useStore } from "./store";
+import { assetUrl } from "./native";
 import { api, getToken, githubStartUrl, setToken, serverEnabled, type ApiUser } from "./api";
 import { currentUser, notifyAuthChange, onAuthChange } from "./cloudSync";
 import {
@@ -1029,7 +1030,7 @@ export default function AdminApp() {
                   {baseIds.has(row.raw.id) && (
                     <a
                       className="admin-ghost"
-                      href={"/share/" + row.raw.id + "-1350.png"}
+                      href={assetUrl("/share/" + row.raw.id + "-1350.png")}
                       download
                       title="Скачать PNG 1080 × 1350 для ленты Instagram"
                     >

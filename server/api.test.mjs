@@ -393,6 +393,32 @@ test("удаление аккаунта и ограниченный CORS", async
   assert.equal(after.status, 401);
 });
 
+test("CORS для Capacitor и deep-link файлы", async () => {
+  for (const origin of ["capacitor://localhost", "https://localhost"]) {
+    const res = await fetch(base + "/api/health", { headers: { Origin: origin } });
+    assert.equal(res.headers.get("access-control-allow-origin"), origin);
+  }
+  delete process.env.APPLE_TEAM_ID;
+  delete process.env.ANDROID_CERT_SHA256;
+  assert.equal((await api("/.well-known/apple-app-site-association")).status, 404);
+  assert.equal((await api("/.well-known/assetlinks.json")).status, 404);
+  process.env.APPLE_TEAM_ID = "TEAM123456";
+  process.env.ANDROID_CERT_SHA256 = "aa:bb:cc";
+  try {
+    const aasa = await api("/.well-known/apple-app-site-association");
+    assert.equal(aasa.status, 200);
+    assert.ok(aasa.headers.get("content-type").includes("application/json"));
+    assert.deepEqual(aasa.data.applinks.details[0].appIDs, ["TEAM123456.ru.umlenta.app"]);
+    const links = await api("/.well-known/assetlinks.json");
+    assert.equal(links.status, 200);
+    assert.equal(links.data[0].target.package_name, "ru.umlenta.app");
+    assert.deepEqual(links.data[0].target.sha256_cert_fingerprints, ["AA:BB:CC"]);
+  } finally {
+    delete process.env.APPLE_TEAM_ID;
+    delete process.env.ANDROID_CERT_SHA256;
+  }
+});
+
 test("вход в админку через GitHub OAuth с allowlist", async () => {
   process.env.GITHUB_CLIENT_ID = "client-id";
   process.env.GITHUB_CLIENT_SECRET = "client-secret";

@@ -89,6 +89,8 @@ export function createApp({ pool, vapid, githubFetch, illustrationFetch, mailer 
     const allowed = new Set([
       ...configured,
       appOrigin,
+      "capacitor://localhost",
+      "https://localhost",
       "http://localhost:5173",
       "http://127.0.0.1:5173",
       "http://localhost:4173",
@@ -220,6 +222,53 @@ export function createApp({ pool, vapid, githubFetch, illustrationFetch, mailer 
     );
     return token;
   }
+
+  function appleAppSiteAssociation(_req, res) {
+    const teamId = String(process.env.APPLE_TEAM_ID || "").trim();
+    const bundleId = String(process.env.APPLE_BUNDLE_ID || "ru.umlenta.app").trim();
+    if (!teamId)
+      return res.status(404).json({ error: "APPLE_TEAM_ID не настроен" });
+    res.type("application/json").send(
+      JSON.stringify({
+        applinks: {
+          details: [
+            {
+              appIDs: [`${teamId}.${bundleId}`],
+              components: [
+                { "/": "/card/*", comment: "Карточки УмЛенты" },
+                { "/": "/", comment: "Лента УмЛенты" },
+              ],
+            },
+          ],
+        },
+      }),
+    );
+  }
+  app.get("/.well-known/apple-app-site-association", appleAppSiteAssociation);
+  app.get("/apple-app-site-association", appleAppSiteAssociation);
+  app.get("/.well-known/assetlinks.json", (_req, res) => {
+    const fingerprints = String(process.env.ANDROID_CERT_SHA256 || "")
+      .split(",")
+      .map((value) => value.trim().toUpperCase())
+      .filter(Boolean);
+    const packageName = String(
+      process.env.ANDROID_PACKAGE_NAME || "ru.umlenta.app",
+    ).trim();
+    if (!fingerprints.length)
+      return res.status(404).json({ error: "ANDROID_CERT_SHA256 не настроен" });
+    res.type("application/json").send(
+      JSON.stringify([
+        {
+          relation: ["delegate_permission/common.handle_all_urls"],
+          target: {
+            namespace: "android_app",
+            package_name: packageName,
+            sha256_cert_fingerprints: fingerprints,
+          },
+        },
+      ]),
+    );
+  });
 
   app.get("/api/health", (_req, res) => {
     res.json({ ok: true, service: "umlenta-api", time: new Date().toISOString() });

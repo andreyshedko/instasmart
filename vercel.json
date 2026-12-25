@@ -10,6 +10,14 @@
   },
   "rewrites": [
     {
+      "source": "/.well-known/apple-app-site-association",
+      "destination": "/api/index.mjs"
+    },
+    {
+      "source": "/.well-known/assetlinks.json",
+      "destination": "/api/index.mjs"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api/index.mjs"
     },

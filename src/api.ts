@@ -1,7 +1,11 @@
 import type { CardImage, RawContentCard } from "./content";
 import type { FeedSource } from "./feed";
+import { isNativeApp, PUBLIC_APP_URL } from "./native";
 
-const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+const API_BASE = (
+  import.meta.env.VITE_API_URL ||
+  (isNativeApp() ? PUBLIC_APP_URL : "")
+).replace(/\/$/, "");
 const TOKEN_KEY = "curious.sessionToken";
 
 export class ApiError extends Error {
@@ -39,7 +43,7 @@ declare const __CURIOUS_ON_VERCEL__: boolean;
 
 export function serverEnabled() {
   return (
-    Boolean(import.meta.env.VITE_API_URL) ||
+    Boolean(API_BASE) ||
     (typeof window !== "undefined" && Boolean(window.__CURIOUS_API__)) ||
     (typeof __CURIOUS_ON_VERCEL__ !== "undefined" && Boolean(__CURIOUS_ON_VERCEL__))
   );

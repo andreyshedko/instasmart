@@ -34,6 +34,7 @@ import { applyLocalContent } from "./localContent";
 import { loadMoreCards, readFeedSources } from "./feed";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { useServiceWorkerUpdate } from "./useServiceWorkerUpdate";
+import { assetUrl, initNativeDeepLinks, publicOrigin } from "./native";
 import LegalPage from "./LegalPage";
 import ResetPasswordPage from "./ResetPasswordPage";
 import { downloadCardImage } from "./cardImage";
@@ -339,7 +340,7 @@ function App() {
     return () => window.removeEventListener("keydown", key);
   }, [s.index, modal, page, forward, backward]);
   const copyLink = async () => {
-    const url = location.origin + "/card/" + active.id;
+    const url = publicOrigin() + "/card/" + active.id;
     try {
       if (navigator.clipboard) await navigator.clipboard.writeText(url);
       else {
@@ -358,7 +359,7 @@ function App() {
     }
   };
   const share = async () => {
-    const url = location.origin + "/card/" + active.id;
+    const url = publicOrigin() + "/card/" + active.id;
     if (!navigator.share) {
       await copyLink();
       return;
@@ -1030,7 +1031,7 @@ function App() {
                     className="name"
                     aria-label="Ссылка на карточку"
                     readOnly
-                    value={location.origin + "/card/" + active.id}
+                    value={publicOrigin() + "/card/" + active.id}
                     onFocus={(e) => e.target.select()}
                   />
                   {typeof navigator.share === "function" && (
@@ -1043,7 +1044,7 @@ function App() {
                     href={
                       "https://t.me/share/url?url=" +
                       encodeURIComponent(
-                        location.origin + "/card/" + active.id,
+                        publicOrigin() + "/card/" + active.id,
                       ) +
                       "&text=" +
                       encodeURIComponent(active.title)
@@ -1059,7 +1060,7 @@ function App() {
                     <>
                       <h3>Сохранить картинку</h3>
                       <a
-                        href={"/share/" + active.id + "-1920.png"}
+                        href={assetUrl("/share/" + active.id + "-1920.png")}
                         download
                         className="pill"
                         onClick={() => s.act("card_shared", active.id)}
@@ -1115,6 +1116,7 @@ function App() {
     </div>
   );
 }
+void initNativeDeepLinks();
 const normalizedPath = location.pathname
   .replace(/\/index\.html$/, "")
   .replace(/\/+$/, "");

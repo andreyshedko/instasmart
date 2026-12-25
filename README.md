@@ -132,3 +132,12 @@ npx vite preview --host 0.0.0.0
 - Провести выборочную финальную редакционную вычитку всех 137 карточек после ручной проверки 4 источников с антибот-защитой.
 - Подключить backend (ASP.NET Core + PostgreSQL) через `CatalogRepository` и синхронизацию профиля, а также внешний `AnalyticsProvider` при отдельном решении о сборе данных.
 - Настроить автоматическую рассылку push по расписанию, при желании добавить дополнительные форматы карточек и расширенную модерацию источников.
+
+## Мобильные приложения и подготовка к сторам
+
+- Подробная инструкция, чек-листы и тексты для магазинов: `store/README.md`, `store/google-play/listing.md`, `store/app-store/listing.md`.
+- Android/iOS идентификаторы обновлены на `ru.umlenta.app`, название «УмЛента»; иконки и splash-экраны генерируются из `design/icon-source.jpg` (`npm run native:assets`, входит в `prebuild`).
+- В нативном WebView share-ссылки ведут на `https://umlenta.app`, API-запросы идут на публичный домен, CORS разрешает `capacitor://localhost` и `https://localhost`.
+- Deep links: Android intent-filter `/card/*`, iOS `App.entitlements` (`applinks:umlenta.app`), рантайм через `@capacitor/app`; сервер отдаёт `/.well-known/apple-app-site-association` и `/.well-known/assetlinks.json` при заданных `APPLE_TEAM_ID` и `ANDROID_CERT_SHA256`.
+- Store-графика и скриншоты пересобираются командой `npm run store:assets`.
+- Нативные push-уведомления (APNs/FCM) пока не подключены: Web Push работает в PWA, для нативных сборок нужен `@capacitor/push-notifications`, Firebase и серверная отправка.

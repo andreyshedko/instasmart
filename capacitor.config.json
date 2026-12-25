@@ -1,5 +1,5 @@
 {
-  "appId": "ru.lyubopytno.app",
+  "appId": "ru.umlenta.app",
   "appName": "УмЛента",
   "webDir": "dist",
   "server": { "androidScheme": "https" },

@@ -8,8 +8,8 @@
     "build": "tsc --noEmit && vite build && node scripts/offline.mjs && node scripts/budget.mjs",
     "test": "node scripts/validate.mjs && vitest run src",
     "test:e2e": "playwright test",
-    "predev": "node scripts/assets.mjs",
-    "prebuild": "node scripts/validate.mjs && node scripts/assets.mjs",
+    "predev": "node scripts/assets.mjs && node scripts/native-assets.mjs",
+    "prebuild": "node scripts/validate.mjs && node scripts/assets.mjs && node scripts/native-assets.mjs",
     "budget": "node scripts/budget.mjs",
     "check:links": "node scripts/check-links.mjs",
     "test:visual": "playwright test tests/visual.spec.ts",
@@ -18,10 +18,13 @@
     "cap:android": "npm run cap:sync && npx cap open android",
     "server": "node server/index.mjs",
     "test:api": "node --test server/api.test.mjs",
-    "instagram:export": "node scripts/instagram-export.mjs"
+    "instagram:export": "node scripts/instagram-export.mjs",
+    "store:assets": "node scripts/store-assets.mjs",
+    "native:assets": "node scripts/native-assets.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.1",
+    "@capacitor/app": "^9.0.3",
     "@capacitor/cli": "^8.7.2",
     "@capacitor/core": "^9.2.1",
     "@capacitor/haptics": "^9.0.0",
