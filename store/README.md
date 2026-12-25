@@ -80,7 +80,7 @@ SHA-256 upload-сертификата:
 - `https://umlenta.app/.well-known/apple-app-site-association`
 - `https://umlenta.app/.well-known/assetlinks.json`
 
-Пока переменные не заданы, оба адреса отвечают `404`. Задай в Vercel (или `.env`):
+При сборке (`npm run build`) файлы `dist/.well-known/*` создаются автоматически, если переменные заданы в окружении; сервер также отдаёт их через API. Пока переменные не заданы, оба адреса отвечают `404`. Задай в Vercel (или `.env`) и передеплой проект (изменение env требует нового деплоя):
 
 ```sh
 APPLE_TEAM_ID=XXXXXXXXXX          # 10 символов, Apple Developer → Membership

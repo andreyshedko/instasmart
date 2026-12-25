@@ -103,3 +103,16 @@ self.addEventListener('notificationclick', event => {
   }))
 })
 `)
+const appleTeamId=String(process.env.APPLE_TEAM_ID||'').trim()
+const androidFingerprints=String(process.env.ANDROID_CERT_SHA256||'').split(',').map(v=>v.trim().toUpperCase()).filter(Boolean)
+if(appleTeamId||androidFingerprints.length){
+  await mkdir('dist/.well-known',{recursive:true})
+  if(appleTeamId){
+    const bundleId=String(process.env.APPLE_BUNDLE_ID||'ru.umlenta.app').trim()
+    await writeFile('dist/.well-known/apple-app-site-association',JSON.stringify({applinks:{details:[{appIDs:[appleTeamId+'.'+bundleId],components:[{'/':'/card/*',comment:'Карточки УмЛенты'},{'/':'/',comment:'Лента УмЛенты'}]}]}},null,2))
+  }
+  if(androidFingerprints.length){
+    const packageName=String(process.env.ANDROID_PACKAGE_NAME||'ru.umlenta.app').trim()
+    await writeFile('dist/.well-known/assetlinks.json',JSON.stringify([{relation:['delegate_permission/common.handle_all_urls'],target:{namespace:'android_app',package_name:packageName,sha256_cert_fingerprints:androidFingerprints}}],null,2))
+  }
+}
