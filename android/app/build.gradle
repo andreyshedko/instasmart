@@ -69,3 +69,17 @@ try {
 } catch(Exception e) {
     logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
 }
+
+tasks.register('cleanConflictCopies') {
+    doLast {
+        ['src/main/res', 'src/main/assets/public'].each { dir ->
+            def root = file(dir)
+            if (root.exists()) {
+                root.eachFileRecurse { f ->
+                    if (f.isFile() && f.name ==~ /.* \d+\.[^.]+$/) f.delete()
+                }
+            }
+        }
+    }
+}
+tasks.named('preBuild') { dependsOn 'cleanConflictCopies' }

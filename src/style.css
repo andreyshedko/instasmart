@@ -168,7 +168,7 @@ main:has(.reading-layout) > header { flex:none; height:68px; }
   content:""; position:absolute; inset:0; z-index:-1;
   background:repeating-radial-gradient(ellipse at 4% 140%,transparent 0 34px,#ffffff0b 35px,transparent 36px 51px);
 }
-.publication-cover .card-meta { padding:16px 18px 0; color:white; align-items:start; }
+.publication-cover .card-meta { padding:16px 64px 0 18px; color:white; align-items:start; }
 .card-meta > span { border-radius:22px; background:#181821a8; padding:5px 10px; }
 .cover-art {
   padding:0 62px 0 8px; min-height:154px;

@@ -56,16 +56,20 @@ function featureGraphicSvg() {
 
 const googlePlay = new URL("store/google-play/", root);
 const appStore = new URL("store/app-store/", root);
+const ruStore = new URL("store/rustore/", root);
 await mkdir(new URL("screenshots/", googlePlay), { recursive: true });
+await mkdir(new URL("screenshots/", ruStore), { recursive: true });
 await mkdir(new URL("screenshots/6.7/", appStore), { recursive: true });
 await mkdir(new URL("screenshots/6.5/", appStore), { recursive: true });
 
 await writeFile(new URL("icon-512.png", googlePlay), render(iconSvg(512), 512));
 await writeFile(new URL("feature-graphic.png", googlePlay), render(featureGraphicSvg(), 1024));
 await writeFile(new URL("icon-1024.png", appStore), render(iconSvg(1024), 1024));
+await writeFile(new URL("icon-512.png", ruStore), render(iconSvg(512), 512));
 await flattenPng(new URL("icon-512.png", googlePlay));
 await flattenPng(new URL("feature-graphic.png", googlePlay));
 await flattenPng(new URL("icon-1024.png", appStore));
+await flattenPng(new URL("icon-512.png", ruStore));
 
 const base = "http://127.0.0.1:4173";
 let preview = null;
@@ -93,6 +97,7 @@ if (!(await serverUp())) {
 const browser = await chromium.launch();
 try {
   const targets = [
+    { dir: new URL("screenshots/", ruStore), width: 432, height: 768, dpr: 2.5 },
     { dir: new URL("screenshots/", googlePlay), width: 390, height: 844, dpr: 3 },
     { dir: new URL("screenshots/6.7/", appStore), width: 430, height: 932, dpr: 3 },
     { dir: new URL("screenshots/6.5/", appStore), width: 414, height: 896, dpr: 3 },

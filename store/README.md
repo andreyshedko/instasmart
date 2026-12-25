@@ -2,8 +2,18 @@
 
 Здесь лежат материалы для Google Play и App Store, а также инструкции по сборке нативных приложений Capacitor.
 
+
+## RuStore (первый приоритет)
+
+- Тексты и чек-лист: `store/rustore/listing.md`.
+- Иконка: `store/rustore/icon-512.png`; скриншоты 16:9 (1080×1920): `store/rustore/screenshots/`.
+- Для загрузки использовать подписанный APK: `android/app/build/outputs/apk/release/app-release.apk`.
+- Регистрация в RuStore Консоли бесплатная (VK ID); физлицу-резиденту РФ нужен VK Бизнес ID, подтверждённый через Госуслуги. Закрытое тестирование 12 тестеров не требуется.
+- После публикации APK при необходимости добавить SHA-256 upload-сертификата в `ANDROID_CERT_SHA256` и передеплоить сайт — для App Links.
+
 ## Структура
 
+- `store/rustore/listing.md` — карточка RuStore, комментарии модераторам, сборка APK.
 - `store/google-play/listing.md` — название, описания, Data Safety, контент-рейтинг.
 - `store/google-play/icon-512.png` — иконка 512×512 без альфа-канала.
 - `store/google-play/feature-graphic.png` — feature graphic 1024×500.
