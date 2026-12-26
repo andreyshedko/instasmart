@@ -1,3 +1,4 @@
+import { ArrayBufferTarget, Muxer } from "mp4-muxer";
 import type { RawContentCard } from "./content";
 import { publicOrigin } from "./native";
 
@@ -455,12 +456,11 @@ function drawFrame(
 function pickMimeType() {
   if (typeof MediaRecorder === "undefined") return "";
   const candidates = [
+    "video/mp4;codecs=avc1.640028",
+    "video/mp4;codecs=avc1.4d401f",
     "video/mp4;codecs=avc1.42E01E",
     "video/mp4;codecs=avc1",
     "video/mp4",
-    "video/webm;codecs=vp9",
-    "video/webm;codecs=vp8",
-    "video/webm",
   ];
   return candidates.find((type) => MediaRecorder.isTypeSupported(type)) || "";
 }
@@ -474,9 +474,106 @@ function loadImage(src: string) {
   });
 }
 
+async function encodeWithWebCodecs(
+  canvas: HTMLCanvasElement,
+  ctx: CanvasRenderingContext2D,
+  card: RawContentCard,
+  icon: HTMLImageElement | null,
+  scenes: Scene[],
+  duration: number,
+  onProgress?: (elapsed: number, total: number) => void,
+): Promise<Blob | null> {
+  if (typeof VideoEncoder === "undefined" || typeof VideoFrame === "undefined")
+    return null;
+  const codecs = ["avc1.640028", "avc1.4d401f", "avc1.42E01E", "avc1.42001f"];
+  let selected: { codec: string; config: VideoEncoderConfig } | null = null;
+  for (const codec of codecs) {
+    try {
+      const config = {
+        codec,
+        width: WIDTH,
+        height: HEIGHT,
+        bitrate: 4_500_000,
+        framerate: 30,
+        latencyMode: "quality",
+        avc: { format: "avc" },
+      } as VideoEncoderConfig;
+      const support = await VideoEncoder.isConfigSupported(config);
+      if (support.supported) {
+        selected = { codec, config };
+        break;
+      }
+    } catch {
+      /* try next codec */
+    }
+  }
+  if (!selected) return null;
+  let encoder: VideoEncoder;
+  let encoderError: Error | null = null;
+  const target = new ArrayBufferTarget();
+  const muxer = new Muxer({
+    target,
+    video: { codec: "avc", width: WIDTH, height: HEIGHT, frameRate: 30 },
+    fastStart: "in-memory",
+  });
+  try {
+    encoder = new VideoEncoder({
+      output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
+      error: (error) => {
+        encoderError = error instanceof Error ? error : Error(String(error));
+      },
+    });
+    encoder.configure(selected.config);
+  } catch {
+    return null;
+  }
+  try {
+    const totalFrames = Math.round(duration * 30);
+    const frameDuration = 1_000_000 / 30;
+    let lastProgress = -1;
+    for (let i = 0; i < totalFrames; i++) {
+      if (encoderError) throw encoderError;
+      const time = i / 30;
+      drawFrame(ctx, card, icon, scenes, duration, time);
+      const frame = new VideoFrame(canvas, {
+        timestamp: Math.round(i * frameDuration),
+        duration: Math.round(frameDuration),
+      });
+      encoder.encode(frame, { keyFrame: i % 60 === 0 });
+      frame.close();
+      while (encoder.encodeQueueSize > 8 && !encoderError) {
+        await new Promise((resolve) => setTimeout(resolve, 4));
+      }
+      if (time - lastProgress >= 0.25 || i === totalFrames - 1) {
+        lastProgress = time;
+        onProgress?.(Math.min(duration, time), duration);
+      }
+    }
+    await encoder.flush();
+    if (encoderError) throw encoderError;
+    muxer.finalize();
+    const buffer = target.buffer;
+    if (!buffer || buffer.byteLength < 1000) return null;
+    return new Blob([buffer], { type: "video/mp4" });
+  } catch {
+    try {
+      encoder.close();
+    } catch {
+      /* ignore */
+    }
+    return null;
+  } finally {
+    try {
+      encoder.state !== "closed" && encoder.close();
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
 export interface ReelResult {
   blob: Blob;
-  extension: "mp4" | "webm";
+  extension: "mp4";
   caption: string;
   coverBlob: Blob | null;
   duration: number;
@@ -489,7 +586,8 @@ export async function generateReel(
 ): Promise<ReelResult> {
   if (typeof document === "undefined") throw Error("Генерация доступна только в браузере");
   const mimeType = pickMimeType();
-  if (!mimeType) throw Error("Браузер не поддерживает запись видео (MediaRecorder)");
+  if (!mimeType && typeof VideoEncoder === "undefined")
+    throw Error("Браузер не поддерживает MP4-видео. Откройте админку в Chrome, Safari или Firefox.");
   const canvas = document.createElement("canvas");
   canvas.width = WIDTH;
   canvas.height = HEIGHT;
@@ -509,51 +607,63 @@ export async function generateReel(
   const duration = scenes[scenes.length - 1].end;
   drawFrame(ctx, card, icon, scenes, duration, 0);
 
-  const capture = (canvas as HTMLCanvasElement & {
-    captureStream?: (fps?: number) => MediaStream;
-  }).captureStream;
-  if (typeof capture !== "function")
-    throw Error("Браузер не поддерживает запись canvas (captureStream)");
-
-  const stream = capture.call(canvas, 30);
-  const recorder = new MediaRecorder(stream, {
-    mimeType,
-    videoBitsPerSecond: 6_000_000,
-  });
-  const chunks: Blob[] = [];
-  const stopped = new Promise<void>((resolve, reject) => {
-    recorder.ondataavailable = (event) => {
-      if (event.data?.size) chunks.push(event.data);
-    };
-    recorder.onerror = () => reject(Error("Ошибка записи видео"));
-    recorder.onstop = () => resolve();
-  });
-  recorder.start(250);
-  const startedAt = performance.now();
-  let lastDraw = -1;
-  let lastProgress = -1;
-  await new Promise<void>((resolve) => {
-    const tick = (now: number) => {
-      const elapsed = Math.min(duration, (now - startedAt) / 1000);
-      if (lastDraw < 0 || elapsed - lastDraw >= 1 / 30) {
-        drawFrame(ctx, card, icon, scenes, duration, elapsed);
-        lastDraw = elapsed;
-      }
-      if (elapsed - lastProgress >= 0.2 || elapsed >= duration) {
-        lastProgress = elapsed;
-        onProgress?.(elapsed, duration);
-      }
-      if (elapsed >= duration) {
-        resolve();
-        return;
-      }
+  let blob: Blob | null = null;
+  const extension: "mp4" = "mp4";
+  // 1. WebCodecs + mp4-muxer: настоящий MP4 (H.264) в Chrome/Safari/Firefox,
+  // кодирование быстрее реального времени.
+  const mp4 = await encodeWithWebCodecs(canvas, ctx, card, icon, scenes, duration, onProgress);
+  if (mp4) {
+    blob = mp4;
+  } else {
+    // 2. Fallback: MediaRecorder (MP4, если браузер умеет, иначе WebM).
+    if (!mimeType)
+      throw Error("Не удалось закодировать MP4 в этом браузере. Откройте админку в Chrome, Safari или Firefox.");
+    const capture = (canvas as HTMLCanvasElement & {
+      captureStream?: (fps?: number) => MediaStream;
+    }).captureStream;
+    if (typeof capture !== "function")
+      throw Error("Браузер не поддерживает запись canvas (captureStream)");
+    const stream = capture.call(canvas, 30);
+    const recorder = new MediaRecorder(stream, {
+      mimeType,
+      videoBitsPerSecond: 6_000_000,
+    });
+    const chunks: Blob[] = [];
+    const stopped = new Promise<void>((resolve, reject) => {
+      recorder.ondataavailable = (event) => {
+        if (event.data?.size) chunks.push(event.data);
+      };
+      recorder.onerror = () => reject(Error("Ошибка записи видео"));
+      recorder.onstop = () => resolve();
+    });
+    recorder.start(250);
+    const startedAt = performance.now();
+    let lastDraw = -1;
+    let lastProgress = -1;
+    await new Promise<void>((resolve) => {
+      const tick = (now: number) => {
+        const elapsed = Math.min(duration, (now - startedAt) / 1000);
+        if (lastDraw < 0 || elapsed - lastDraw >= 1 / 30) {
+          drawFrame(ctx, card, icon, scenes, duration, elapsed);
+          lastDraw = elapsed;
+        }
+        if (elapsed - lastProgress >= 0.2 || elapsed >= duration) {
+          lastProgress = elapsed;
+          onProgress?.(elapsed, duration);
+        }
+        if (elapsed >= duration) {
+          resolve();
+          return;
+        }
+        requestAnimationFrame(tick);
+      };
       requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
-  });
-  recorder.stop();
-  await stopped;
-  stream.getTracks().forEach((track) => track.stop());
+    });
+    recorder.stop();
+    await stopped;
+    stream.getTracks().forEach((track) => track.stop());
+    blob = new Blob(chunks, { type: mimeType });
+  }
 
   const coverCanvas = document.createElement("canvas");
   coverCanvas.width = WIDTH;
@@ -570,8 +680,8 @@ export async function generateReel(
   const url = origin + "/card/" + card.id;
   const caption = `${card.title}\n\n${card.content}\n\n${ctaText(card)}. Полная карточка: ${url}\n\n${hashtagsFor(card)}`;
   return {
-    blob: new Blob(chunks, { type: mimeType }),
-    extension: mimeType.includes("mp4") ? "mp4" : "webm",
+    blob,
+    extension,
     caption,
     coverBlob,
     duration,

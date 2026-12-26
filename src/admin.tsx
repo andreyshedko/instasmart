@@ -1078,7 +1078,7 @@ export default function AdminApp() {
                     type="button"
                     className="admin-ghost"
                     disabled={Boolean(reelBusy)}
-                    title="Сгенерировать вертикальный Reels 1080×1920 в браузере (запись ~10–15 секунд)"
+                    title="Сгенерировать вертикальный Reels 1080×1920 в браузере (обычно 3–10 секунд)"
                     onClick={() => void makeReel(row.raw)}
                   >
                     <Film size={15} />{" "}
@@ -1449,9 +1449,9 @@ export default function AdminApp() {
                 <code>reels-export/</code>. Можно ограничить набор:
                 <code>npm run reels:export -- --limit 10</code> или{" "}
                 <code>--ids venus,octopus</code>. Также у каждой карточки в списке
-                есть кнопка «Сделать рилс»: она записывает MP4 прямо в браузере
-                (Chrome/Safari, ~10–15 секунд), скачивает обложку и копирует
-                подпись в буфер обмена.
+                есть кнопка «Сделать рилс»: она кодирует MP4 (H.264) прямо в браузере
+                (Chrome/Safari/Firefox, обычно 3–10 секунд), скачивает обложку и
+                копирует подпись в буфер обмена.
               </p>
             </article>
             <article className="admin-card">
