@@ -576,11 +576,27 @@ export default function AdminApp() {
     if (reelBusy) return;
     setReelBusy(card.id);
     setReelProgress({ elapsed: 0, total: 0 });
-    notify("Готовим рилс: запись идёт в реальном времени…");
+    notify("Подбираем иллюстрацию и готовим MP4…");
     try {
-      const result = await generateReel(card, (elapsed, total) =>
-        setReelProgress({ elapsed, total }),
-      );
+      let coverImageUrl = card.image?.url;
+      if (!coverImageUrl && getToken()) {
+        try {
+          const picked = await api.adminIllustration({
+            title: card.title,
+            category: card.category,
+            content: card.content,
+            color: card.color,
+            legend: card.legend,
+          });
+          if (picked.image?.url) coverImageUrl = picked.image.url;
+        } catch {
+          /* fallback to local illustration inside generator */
+        }
+      }
+      const result = await generateReel(card, {
+        coverImageUrl,
+        onProgress: (elapsed, total) => setReelProgress({ elapsed, total }),
+      });
       downloadBlob(result.blob, `reel-${card.id}.${result.extension}`);
       if (result.coverBlob) downloadBlob(result.coverBlob, `reel-${card.id}-cover.png`);
       let captionCopied = false;
@@ -1449,9 +1465,10 @@ export default function AdminApp() {
                 <code>reels-export/</code>. Можно ограничить набор:
                 <code>npm run reels:export -- --limit 10</code> или{" "}
                 <code>--ids venus,octopus</code>. Также у каждой карточки в списке
-                есть кнопка «Сделать рилс»: она кодирует MP4 (H.264) прямо в браузере
-                (Chrome/Safari/Firefox, обычно 3–10 секунд), скачивает обложку и
-                копирует подпись в буфер обмена.
+                есть кнопка «Сделать рилс»: она подбирает иллюстрацию для обложки
+                (фото из Openverse/DeepSeek или оригинальную SVG), кодирует MP4
+                (H.264) прямо в браузере (Chrome/Safari/Firefox, обычно 3–10 секунд),
+                скачивает обложку и копирует подпись в буфер обмена.
               </p>
             </article>
             <article className="admin-card">

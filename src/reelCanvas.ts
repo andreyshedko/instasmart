@@ -1,5 +1,6 @@
 import { ArrayBufferTarget, Muxer } from "mp4-muxer";
 import type { RawContentCard } from "./content";
+import { localIllustration } from "./illustration";
 import { publicOrigin } from "./native";
 
 const WIDTH = 1080;
@@ -580,10 +581,100 @@ export interface ReelResult {
   scenes: number;
 }
 
+function drawCover(
+  ctx: CanvasRenderingContext2D,
+  card: RawContentCard,
+  icon: HTMLImageElement | null,
+  illustration: HTMLImageElement | null,
+) {
+  drawBackground(ctx, card, 0);
+  drawPill(ctx, card.category);
+  const x = 84;
+  const y = 240;
+  const width = 912;
+  const height = 600;
+  ctx.save();
+  roundedRect(ctx, x, y, width, height, 36);
+  ctx.clip();
+  if (illustration && illustration.naturalWidth > 0 && illustration.naturalHeight > 0) {
+    const scale = Math.max(width / illustration.naturalWidth, height / illustration.naturalHeight);
+    const dw = illustration.naturalWidth * scale;
+    const dh = illustration.naturalHeight * scale;
+    ctx.drawImage(illustration, x + (width - dw) / 2, y + (height - dh) / 2, dw, dh);
+  } else {
+    ctx.fillStyle = "#263421";
+    ctx.fillRect(x, y, width, height);
+    ctx.fillStyle = "rgba(255,255,255,.14)";
+    for (let i = 0; i < 5; i++) {
+      ctx.beginPath();
+      ctx.arc(x + 160 + i * 150, y + 190 + (i % 2) * 140, 90 + i * 16, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+  ctx.strokeStyle = "rgba(255,255,255,.6)";
+  ctx.lineWidth = 6;
+  roundedRect(ctx, x + 3, y + 3, width - 6, height - 6, 33);
+  ctx.stroke();
+
+  ctx.fillStyle = "#9dbb4c";
+  roundedRect(ctx, 84, 884, 132, 10, 5);
+  ctx.fill();
+  const variants: Array<[number, number, number]> = [
+    [78, 88, 18],
+    [70, 80, 20],
+    [62, 72, 23],
+    [56, 65, 26],
+  ];
+  let chosen = variants[variants.length - 1];
+  let lines = wrap(card.title, chosen[2]);
+  for (const [size, leading, limit] of variants) {
+    const candidate = wrap(card.title, limit);
+    if (930 + candidate.length * leading <= 1356) {
+      chosen = [size, leading, limit];
+      lines = candidate;
+      break;
+    }
+  }
+  const [size, leading] = chosen;
+  if (lines.length > 5) {
+    lines = lines.slice(0, 5);
+    lines[4] = clip(lines[4] + "…", chosen[2]);
+  }
+  ctx.fillStyle = "#263421";
+  ctx.font = font(700, size);
+  lines.forEach((line, index) => ctx.fillText(line, 84, 930 + size + index * leading));
+  drawFooter(ctx, icon);
+}
+
+async function loadCoverImage(src: string | undefined) {
+  if (!src) return null;
+  if (src.startsWith("data:") || src.startsWith("blob:")) return loadImage(src);
+  try {
+    const response = await fetch(src, { mode: "cors" });
+    if (!response.ok) return null;
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    try {
+      return await loadImage(url);
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  } catch {
+    return null;
+  }
+}
+
+export interface ReelOptions {
+  onProgress?: (elapsed: number, total: number) => void;
+  coverImageUrl?: string;
+}
+
 export async function generateReel(
   card: RawContentCard,
-  onProgress?: (elapsed: number, total: number) => void,
+  options: ReelOptions = {},
 ): Promise<ReelResult> {
+  const { onProgress, coverImageUrl } = options;
   if (typeof document === "undefined") throw Error("Генерация доступна только в браузере");
   const mimeType = pickMimeType();
   if (!mimeType && typeof VideoEncoder === "undefined")
@@ -665,14 +756,24 @@ export async function generateReel(
     blob = new Blob(chunks, { type: mimeType });
   }
 
+  const fallbackIllustration = localIllustration({
+    id: card.id,
+    title: card.title,
+    category: card.category,
+    color: card.color,
+    legend: card.legend,
+  }).url;
+  let illustrationUrl = coverImageUrl || card.image?.url || fallbackIllustration;
+  let illustration = await loadCoverImage(illustrationUrl);
+  if (!illustration && illustrationUrl !== fallbackIllustration) {
+    illustrationUrl = fallbackIllustration;
+    illustration = await loadCoverImage(fallbackIllustration);
+  }
   const coverCanvas = document.createElement("canvas");
   coverCanvas.width = WIDTH;
   coverCanvas.height = HEIGHT;
   const coverCtx = coverCanvas.getContext("2d");
-  if (coverCtx) {
-    drawBackground(coverCtx, card, 0);
-    drawScene(coverCtx, card, icon, scenes[0]);
-  }
+  if (coverCtx) drawCover(coverCtx, card, icon, illustration);
   const coverBlob = await new Promise<Blob | null>((resolve) =>
     coverCanvas.toBlob(resolve, "image/png"),
   );
