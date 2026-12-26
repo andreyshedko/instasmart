@@ -184,16 +184,16 @@ export function createApp({ pool, vapid, githubFetch, illustrationFetch, mailer,
     const fetcher = autoFetch ?? globalThis.fetch.bind(globalThis);
     let wiki = { added: 0, pending: 0, rejected: 0, skipped: 0, details: [] };
     let reference = { pending: 0, rejected: 0, skipped: 0, byCategory: {}, details: [] };
-    try {
-      wiki = await generateAutoCards({ pool, mergedCards, fetchImpl: fetcher });
-    } catch (error) {
-      wiki.error = error instanceof Error ? error.message : String(error);
-    }
-    try {
-      reference = await generateReferenceCards({ pool, mergedCards, fetchImpl: fetcher });
-    } catch (error) {
-      reference.error = error instanceof Error ? error.message : String(error);
-    }
+    // Википедия и справочные источники по категориям работают параллельно,
+    // чтобы уложиться в лимит времени serverless-функции.
+    const [wikiResult, referenceResult] = await Promise.allSettled([
+      generateAutoCards({ pool, mergedCards, fetchImpl: fetcher }),
+      generateReferenceCards({ pool, mergedCards, fetchImpl: fetcher }),
+    ]);
+    if (wikiResult.status === "fulfilled") wiki = wikiResult.value;
+    else wiki.error = wikiResult.reason instanceof Error ? wikiResult.reason.message : String(wikiResult.reason);
+    if (referenceResult.status === "fulfilled") reference = referenceResult.value;
+    else reference.error = referenceResult.reason instanceof Error ? referenceResult.reason.message : String(referenceResult.reason);
     const auto = {
       added: 0,
       pending: (wiki.pending ?? 0) + (reference.pending ?? 0),
