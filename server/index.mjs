@@ -22,6 +22,7 @@ import { findIllustration } from "./illustration.mjs";
 import { ingestSources } from "./ingest.mjs";
 import { generateAutoCards } from "./autogen.mjs";
 import { generateReferenceCards } from "./reference.mjs";
+import { looksRussian } from "./translate.mjs";
 
 const rootDir = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
 const distDir = path.join(rootDir, "dist");
@@ -175,7 +176,26 @@ export function createApp({ pool, vapid, githubFetch, illustrationFetch, mailer,
     return result;
   }
 
+  async function purgeForeignPendingCards() {
+    const rows = await pool.query(
+      "SELECT id, data FROM cards WHERE data->>'verificationStatus' = 'needs_review'",
+    );
+    let removed = 0;
+    for (const row of rows.rows) {
+      const card = row.data;
+      if (looksRussian(String(card?.title ?? "") + " " + String(card?.content ?? ""))) continue;
+      await pool.query("DELETE FROM cards WHERE id = $1", [row.id]);
+      await pool.query(
+        "INSERT INTO deleted_cards (id) VALUES ($1) ON CONFLICT (id) DO NOTHING",
+        [row.id],
+      );
+      removed++;
+    }
+    return removed;
+  }
+
   async function runIngest() {
+    const purgedForeign = await purgeForeignPendingCards().catch(() => 0);
     const summary = await ingestSources({
       pool,
       mergedCards,
@@ -206,7 +226,7 @@ export function createApp({ pool, vapid, githubFetch, illustrationFetch, mailer,
         ? { error: wiki.error || reference.error }
         : {}),
     };
-    return { ...summary, auto, ok: summary.ok && !auto.error };
+    return { ...summary, auto, purgedForeign, ok: summary.ok && !auto.error };
   }
 
   async function rateLimit(key, limit, windowSeconds) {
@@ -1014,11 +1034,11 @@ export function createApp({ pool, vapid, githubFetch, illustrationFetch, mailer,
     try {
       const id = req.params.id;
       await pool.query("DELETE FROM cards WHERE id = $1", [id]);
-      if (baseIds.has(id))
-        await pool.query(
-          "INSERT INTO deleted_cards (id) VALUES ($1) ON CONFLICT (id) DO NOTHING",
-          [id],
-        );
+      // Помечаем удалённую карточку, чтобы cron/источники не добавили её снова.
+      await pool.query(
+        "INSERT INTO deleted_cards (id) VALUES ($1) ON CONFLICT (id) DO NOTHING",
+        [id],
+      );
       res.json({ ok: true });
     } catch (error) {
       next(error);

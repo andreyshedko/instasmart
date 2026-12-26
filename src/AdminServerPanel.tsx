@@ -174,13 +174,17 @@ export function AdminServerPanel() {
 
   async function approveCard(card: RawContentCard) {
     setBusy("moderation:" + card.id);
+    setMessage("");
+    // Сразу убираем из очереди, не дожидаясь перезагрузки списка.
+    setPending((items) => items.filter((row) => row.raw.id !== card.id));
     try {
       await api.adminSaveCard({ ...card, verificationStatus: "verified" });
       await refreshServerContent();
-      await load();
+      await load().catch(() => undefined);
       setMessage(`Карточка опубликована: ${card.title}`);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Ошибка публикации карточки");
+      await load().catch(() => undefined);
     } finally {
       setBusy("");
     }
@@ -188,12 +192,15 @@ export function AdminServerPanel() {
 
   async function rejectCard(card: RawContentCard) {
     setBusy("moderation:" + card.id);
+    setMessage("");
+    setPending((items) => items.filter((row) => row.raw.id !== card.id));
     try {
       await api.adminDeleteCard(card.id);
-      await load();
+      await load().catch(() => undefined);
       setMessage(`Карточка отклонена: ${card.title}`);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Ошибка отклонения карточки");
+      await load().catch(() => undefined);
     } finally {
       setBusy("");
     }

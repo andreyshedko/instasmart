@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { CATEGORIES, normalizeSource, validateCard } from "./validate.mjs";
+import { ensureRussian } from "./translate.mjs";
 
 const COLORS = ["peach", "blue", "green", "rose", "sand", "lavender"];
 const FETCH_TIMEOUT_MS = 3000;
@@ -186,6 +187,13 @@ export async function generateReferenceCards({
         const page = extractPage(html, source.name);
         if (page.title.length < 12 || page.content.length < 60)
           throw Error("Слишком мало текста для карточки");
+        const titleRu = await ensureRussian(clip(page.title, 118), { fetchImpl });
+        if (!titleRu) throw Error("Не удалось перевести заголовок на русский");
+        const contentRu = await ensureRussian(clip(page.content, 290), { fetchImpl });
+        if (!contentRu || contentRu.length < 40)
+          throw Error("Не удалось перевести текст на русский");
+        const title = clip(titleRu, 118).replace(/[.!?]+$/, "");
+        const content = clip(contentRu, 290);
         const hash = createHash("sha1")
           .update(source.url + "|" + page.title)
           .digest("hex");
@@ -193,13 +201,13 @@ export async function generateReferenceCards({
           id: "ref-" + hash.slice(0, 10),
           type: typeFor(entry.category),
           category: entry.category,
-          title: page.title,
-          content: page.content,
-          detail: page.detail,
+          title,
+          content,
+          detail: clip(content + " Первоисточник: " + source.name + ".", 900),
           url: source.url,
           source: source.name,
           color: COLORS[parseInt(hash.slice(0, 2), 16) % COLORS.length],
-          tags: tagsFor(entry.category, page.title),
+          tags: tagsFor(entry.category, title),
           verificationStatus: "needs_review",
           relatedCardIds: [],
           publishedAt: new Date(now).toISOString(),

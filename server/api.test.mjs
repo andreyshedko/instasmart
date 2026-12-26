@@ -27,9 +27,17 @@ const autoFetch = async (url) => {
   if (target.includes("/feed/featured/")) return Response.json(autoFeed.feed);
   if (target === "https://ref.example.test/space") {
     return new Response(
-      "<html><head><title>Космос и звёзды | Тест</title></head><body><article><h1>Космос и звёзды</h1><p>Космос — это огромное пространство за пределами Земли, где находятся планеты, звёзды и галактики. Наблюдения за космосом помогают учёным проверять физические законы и понимать устройство Вселенной.</p><p>Современные телескопы изучают свет далёких объектов и рассказывают, как формировались звёзды и галактики.</p></article></body></html>",
+      "<html><head><title>Space and stars | Test</title></head><body><article><h1>Space and stars</h1><p>Space is a vast expanse beyond Earth where planets, stars and galaxies are located. Observations of space help scientists test physical laws and understand the structure of the Universe.</p><p>Modern telescopes study light from distant objects and explain how stars and galaxies formed.</p></article></body></html>",
       { status: 200, headers: { "content-type": "text/html; charset=utf-8" } },
     );
+  }
+  if (target.includes("api.mymemory.translated.net/get")) {
+    const q = new URL(target).searchParams.get("q") || "";
+    const translatedText =
+      q.length < 40
+        ? "Космос и звёзды"
+        : "Космос — это огромное пространство за пределами Земли, где находятся планеты, звёзды и галактики. Наблюдения за космосом помогают учёным проверять физические законы и понимать устройство Вселенной.";
+    return Response.json({ responseData: { translatedText }, responseStatus: 200 });
   }
   if (target.includes("action=query")) {
     const title = new URL(target).searchParams.get("titles") || "";
@@ -631,6 +639,7 @@ test("автодобавление берёт источники из каждо
   assert.equal(run.data.auto.reference.byCategory["Космос"], "pending");
   const item = (run.data.auto.reference.details ?? []).find((d) => d.status === "pending");
   assert.ok(item);
+  assert.equal(item.title, "Космос и звёзды");
   const content = await api("/api/content");
   assert.ok(!content.data.cards.some((card) => card.id === item.id));
   const adminCards = await api("/api/admin/cards", { token: adminToken });
