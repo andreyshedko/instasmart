@@ -250,6 +250,24 @@ export const api = {
       method: "POST",
       body: { title, body },
     }),
+  adminImage: async (url: string) => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 12_000);
+    const token = getToken();
+    try {
+      const response = await fetch(
+        API_BASE + "/api/admin/image?url=" + encodeURIComponent(url),
+        {
+          headers: token ? { Authorization: "Bearer " + token } : {},
+          signal: controller.signal,
+        },
+      );
+      if (!response.ok) throw new ApiError("Не удалось загрузить иллюстрацию", response.status);
+      return await response.blob();
+    } finally {
+      clearTimeout(timer);
+    }
+  },
   adminIngest: () =>
     apiRequest<{
       added: number;

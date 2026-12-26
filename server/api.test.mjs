@@ -11,6 +11,16 @@ let userToken;
 let illustrationMode = "openverse";
 let feedPayload = { cards: [] };
 const sourceFetch = async () => Response.json(feedPayload);
+const imageProxyFetch = async (url) => {
+  if (String(url) === "https://images.example.org/photo.png") {
+    const bytes = new Uint8Array([137, 80, 78, 71]);
+    return new Response(bytes, {
+      status: 200,
+      headers: { "content-type": "image/png", "content-length": String(bytes.length) },
+    });
+  }
+  return new Response("not found", { status: 404 });
+};
 let autoFeed = { feed: { dyk: [], onthisday: [] }, pages: {} };
 const autoFetch = async (url) => {
   const target = String(url);
@@ -119,6 +129,7 @@ before(async () => {
     illustrationFetch,
     sourceFetch,
     autoFetch,
+    imageProxyFetch,
     mailer: async (message) => {
       sentMails.push(message);
     },
@@ -636,6 +647,34 @@ test("автодобавление берёт источники из каждо
   if (previousPerCategory === undefined) delete process.env.AUTO_CARDS_PER_CATEGORY;
   else process.env.AUTO_CARDS_PER_CATEGORY = previousPerCategory;
   delete process.env.CRON_SECRET;
+});
+
+test("прокси изображений для обложек Reels доступен только админу", async () => {
+  const url = "https://images.example.org/photo.png";
+  const ok = await api("/api/admin/image?url=" + encodeURIComponent(url), {
+    token: adminToken,
+  });
+  assert.equal(ok.status, 200);
+  assert.equal(ok.headers.get("content-type"), "image/png");
+  const forbidden = await api("/api/admin/image?url=" + encodeURIComponent(url), {
+    token: userToken,
+  });
+  assert.equal(forbidden.status, 403);
+  const http = await api(
+    "/api/admin/image?url=" + encodeURIComponent("http://images.example.org/photo.png"),
+    { token: adminToken },
+  );
+  assert.equal(http.status, 400);
+  const local = await api(
+    "/api/admin/image?url=" + encodeURIComponent("https://127.0.0.1/photo.png"),
+    { token: adminToken },
+  );
+  assert.equal(local.status, 400);
+  const notImage = await api(
+    "/api/admin/image?url=" + encodeURIComponent("https://images.example.org/missing"),
+    { token: adminToken },
+  );
+  assert.equal(notImage.status, 502);
 });
 
 test("удаление аккаунта и ограниченный CORS", async () => {

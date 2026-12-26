@@ -593,10 +593,25 @@ export default function AdminApp() {
           /* fallback to local illustration inside generator */
         }
       }
-      const result = await generateReel(card, {
-        coverImageUrl,
-        onProgress: (elapsed, total) => setReelProgress({ elapsed, total }),
-      });
+      let proxiedUrl: string | null = null;
+      if (coverImageUrl && /^https?:/i.test(coverImageUrl) && getToken()) {
+        try {
+          const blob = await api.adminImage(coverImageUrl);
+          proxiedUrl = URL.createObjectURL(blob);
+          coverImageUrl = proxiedUrl;
+        } catch {
+          /* generator will try direct URL and fallback to local SVG */
+        }
+      }
+      let result;
+      try {
+        result = await generateReel(card, {
+          coverImageUrl,
+          onProgress: (elapsed, total) => setReelProgress({ elapsed, total }),
+        });
+      } finally {
+        if (proxiedUrl) URL.revokeObjectURL(proxiedUrl);
+      }
       downloadBlob(result.blob, `reel-${card.id}.${result.extension}`);
       if (result.coverBlob) downloadBlob(result.coverBlob, `reel-${card.id}-cover.png`);
       let captionCopied = false;

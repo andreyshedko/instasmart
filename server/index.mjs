@@ -68,7 +68,7 @@ export async function ensureVapid(pool) {
   return { publicKey, privateKey, subject };
 }
 
-export function createApp({ pool, vapid, githubFetch, illustrationFetch, mailer, sourceFetch, autoFetch }) {
+export function createApp({ pool, vapid, githubFetch, illustrationFetch, mailer, sourceFetch, autoFetch, imageProxyFetch }) {
   const app = express();
   async function sendAppHtml(res, file) {
     try {
@@ -876,6 +876,63 @@ export function createApp({ pool, vapid, githubFetch, illustrationFetch, mailer,
       });
       res.json({ image });
     } catch (error) {
+      next(error);
+    }
+  });
+
+  app.get("/api/admin/image", admin, async (req, res, next) => {
+    try {
+      const raw = String(req.query.url || "").trim();
+      let parsed;
+      try {
+        parsed = new URL(raw);
+      } catch {
+        return res.status(400).json({ error: "Некорректный URL изображения" });
+      }
+      if (parsed.protocol !== "https:")
+        return res.status(400).json({ error: "Разрешены только https-изображения" });
+      const host = parsed.hostname.toLowerCase();
+      const ipv4 = host.match(/^172\.(\d+)\./);
+      if (
+        host === "localhost" ||
+        host.endsWith(".local") ||
+        host === "::1" ||
+        host === "[::1]" ||
+        /^(127\.|10\.|192\.168\.|169\.254\.|0\.0\.0\.0$)/.test(host) ||
+        (ipv4 && Number(ipv4[1]) >= 16 && Number(ipv4[1]) <= 31)
+      )
+        return res.status(400).json({ error: "Локальные и приватные адреса запрещены" });
+      if (!(await rateLimit("image-proxy:" + req.user.id, 120, 600)))
+        return res.status(429).json({ error: "Слишком много загрузок изображений" });
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 8000);
+      let response;
+      try {
+        response = await (imageProxyFetch ?? globalThis.fetch)(parsed.href, {
+          signal: controller.signal,
+          headers: {
+            Accept: "image/*",
+            "User-Agent": "UmLentaBot/1.0 (https://umlenta.app)",
+          },
+        });
+      } finally {
+        clearTimeout(timer);
+      }
+      if (!response.ok)
+        return res.status(502).json({ error: "Сайт изображения ответил кодом " + response.status });
+      const type = response.headers.get("content-type") || "";
+      if (!type.startsWith("image/"))
+        return res.status(415).json({ error: "URL не является изображением" });
+      if (Number(response.headers.get("content-length") || 0) > 6_000_000)
+        return res.status(413).json({ error: "Изображение больше 6 МБ" });
+      const buffer = Buffer.from(await response.arrayBuffer());
+      if (buffer.length > 6_000_000)
+        return res.status(413).json({ error: "Изображение больше 6 МБ" });
+      res.setHeader("Content-Type", type.split(";")[0]);
+      res.setHeader("Cache-Control", "private, max-age=300");
+      res.send(buffer);
+    } catch (error) {
+      if (error?.name === "AbortError") return res.status(504).json({ error: "Сайт изображения не ответил вовремя" });
       next(error);
     }
   });
