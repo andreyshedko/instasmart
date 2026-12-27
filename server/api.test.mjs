@@ -860,7 +860,7 @@ test("подбор иллюстрации: открытый источник, з
   const stock = await api("/api/admin/illustration", {
     method: "POST",
     token: adminToken,
-    body: { title: "Небо", category: "Космос", color: "blue" },
+    body: { title: "Небо", category: "Космос", color: "blue", mode: "pick" },
   });
   assert.equal(stock.status, 200);
   assert.equal(stock.data.image.kind, "stock");
@@ -869,10 +869,18 @@ test("подбор иллюстрации: открытый источник, з
   assert.equal(stock.data.image.sourceUrl, "https://example.org/photo");
 
   illustrationMode = "none";
+  const none = await api("/api/admin/illustration", {
+    method: "POST",
+    token: adminToken,
+    body: { title: "Небо", category: "Космос", mode: "pick" },
+  });
+  assert.equal(none.status, 404);
+  assert.match(none.data.error, /Сгенерировать/);
+
   const ai = await api("/api/admin/illustration", {
     method: "POST",
     token: adminToken,
-    body: { title: "Небо", category: "Космос" },
+    body: { title: "Небо", category: "Космос", mode: "generate" },
   });
   assert.equal(ai.status, 200);
   assert.equal(ai.data.image.kind, "ai");
@@ -884,7 +892,7 @@ test("подбор иллюстрации: открытый источник, з
   const local = await api("/api/admin/illustration", {
     method: "POST",
     token: adminToken,
-    body: { title: "Небо", category: "Космос" },
+    body: { title: "Небо", category: "Космос", mode: "generate" },
   });
   assert.equal(local.status, 200);
   assert.equal(local.data.image.kind, "original");
@@ -895,16 +903,15 @@ test("подбор иллюстрации: открытый источник, з
   const irrelevant = await api("/api/admin/illustration", {
     method: "POST",
     token: adminToken,
-    body: { title: "Сколько стоит кружка, которая уже ваша?", category: "Практические знания" },
+    body: { title: "Сколько стоит кружка, которая уже ваша?", category: "Практические знания", mode: "pick" },
   });
-  assert.equal(irrelevant.status, 200);
-  assert.equal(irrelevant.data.image.kind, "original");
+  assert.equal(irrelevant.status, 404);
 
   illustrationMode = "mug";
   const relevant = await api("/api/admin/illustration", {
     method: "POST",
     token: adminToken,
-    body: { title: "Сколько стоит кружка, которая уже ваша?", category: "Практические знания" },
+    body: { title: "Сколько стоит кружка, которая уже ваша?", category: "Практические знания", mode: "pick" },
   });
   assert.equal(relevant.status, 200);
   assert.equal(relevant.data.image.kind, "stock");
@@ -914,12 +921,12 @@ test("подбор иллюстрации: открытый источник, з
   const first = await api("/api/admin/illustration", {
     method: "POST",
     token: adminToken,
-    body: { title: "Сколько стоит кружка, которая уже ваша?", category: "Практические знания", variant: 0 },
+    body: { title: "Сколько стоит кружка, которая уже ваша?", category: "Практические знания", variant: 0, mode: "pick" },
   });
   const second = await api("/api/admin/illustration", {
     method: "POST",
     token: adminToken,
-    body: { title: "Сколько стоит кружка, которая уже ваша?", category: "Практические знания", variant: 1 },
+    body: { title: "Сколько стоит кружка, которая уже ваша?", category: "Практические знания", variant: 1, mode: "pick" },
   });
   assert.match(first.data.image.url, /mug-1\.jpg/);
   assert.match(second.data.image.url, /mug-2\.jpg/);
@@ -932,9 +939,10 @@ test("подбор иллюстрации: открытый источник, з
     body: {
       title: "Почему новолуние случается чаще солнечного затмения?",
       category: "Удивительные факты",
+      mode: "pick",
     },
   });
-  assert.equal(eclipse.data.image.kind, "original");
+  assert.equal(eclipse.status, 404);
   assert.ok(illustrationQueries.some((query) => /eclipse/i.test(query)));
 
   process.env.DEEPSEEK_API_KEY = "test-deepseek-key";

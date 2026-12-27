@@ -489,7 +489,7 @@ export default function AdminApp() {
   async function resolveIllustration(
     form: CardForm,
     variant = 0,
-    mode: "auto" | "generate" = "auto",
+    mode: "pick" | "generate" = "pick",
   ): Promise<CardImage> {
     if (serverEnabled()) {
       try {
@@ -503,17 +503,30 @@ export default function AdminApp() {
           mode,
         });
         return result.image;
-      } catch {
-        /* fall back to local SVG */
+      } catch (error) {
+        // «Подобрать» не должна незаметно включать генерацию: показываем ошибку.
+        if (mode === "pick") {
+          throw Error(
+            error instanceof Error && error.message && !/Ошибка запроса|API не настроен|Сервер недоступен/.test(error.message)
+              ? error.message
+              : "Сервер подбора иллюстраций недоступен. Нажмите «Сгенерировать», чтобы создать иллюстрацию.",
+          );
+        }
       }
     }
-    return localIllustration({
-      id: form.id || "new",
-      title: form.title || "УмЛента",
-      category: form.category,
-      color: form.color,
-      legend: form.legend,
-    }, variant);
+    if (mode === "pick") {
+      throw Error("Подбор фото доступен в серверной админке. Нажмите «Сгенерировать», чтобы создать иллюстрацию.");
+    }
+    return localIllustration(
+      {
+        id: form.id || "new",
+        title: form.title || "УмЛента",
+        category: form.category,
+        color: form.color,
+        legend: form.legend,
+      },
+      variant,
+    );
   }
   function applyImageToForm(image: CardImage) {
     setCardForm((form) =>
@@ -576,8 +589,12 @@ export default function AdminApp() {
       const isExisting = rows.some((row) => row.raw.id === cardForm.id.trim());
       if (!isExisting && !cardForm.imageUrl.trim()) {
         setBusyIllustration(true);
-        const image = await resolveIllustration(cardForm);
-        rawForSave = { ...rawForSave, image };
+        try {
+          const image = await resolveIllustration(cardForm, 0, "pick");
+          rawForSave = { ...rawForSave, image };
+        } catch {
+          /* фото не найдено — карточка сохранится без иллюстрации, её можно сгенерировать вручную */
+        }
       }
       const clean = sanitizeRawCard(rawForSave, known, {
         allowDraft: true,
@@ -677,6 +694,7 @@ export default function AdminApp() {
             content: card.content,
             color: card.color,
             legend: card.legend,
+            mode: "pick",
           });
           if (picked.image?.url) coverImageUrl = picked.image.url;
         } catch {
@@ -1110,7 +1128,7 @@ export default function AdminApp() {
                     {busyGenerate ? "Генерируем…" : "Сгенерировать"}
                   </button>
                   <span className="admin-muted">
-                    Подобрать — фото из Openverse (CC0 / Public Domain / CC BY), затем DeepSeek SVG или локальная SVG. Сгенерировать — сразу DeepSeek SVG (при ключе) или новая оригинальная SVG без стоковых фото.
+                    Подобрать — только фото из Openverse (CC0 / Public Domain / CC BY), без генерации. Сгенерировать — DeepSeek SVG (при ключе) или новая оригинальная SVG.
                   </span>
                 </div>
                 {cardForm.imageUrl && (

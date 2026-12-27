@@ -901,14 +901,24 @@ export function createApp({ pool, vapid, githubFetch, illustrationFetch, mailer,
       };
       if (!card.title) return res.status(400).json({ error: "Нужен заголовок карточки" });
       const variant = Math.min(50, Math.max(0, Math.round(Number(body.variant) || 0)));
+      const mode = body.mode === "generate" ? "generate" : body.mode === "auto" ? "auto" : "pick";
       const image = await findIllustration(card, {
         fetchImpl: illustrationFetch,
         deepseekKey: process.env.DEEPSEEK_API_KEY,
         deepseekModel: process.env.DEEPSEEK_MODEL,
         deepseekUrl: process.env.DEEPSEEK_API_URL,
         variant,
-        skipStock: body.mode === "generate",
+        skipStock: mode === "generate",
+        skipGeneration: mode === "pick",
       });
+      if (!image) {
+        return res.status(404).json({
+          error:
+            mode === "pick"
+              ? "Подходящее фото в Openverse не найдено. Нажмите «Сгенерировать», чтобы создать иллюстрацию."
+              : "Не удалось подобрать иллюстрацию",
+        });
+      }
       res.json({ image });
     } catch (error) {
       next(error);

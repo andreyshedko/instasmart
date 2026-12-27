@@ -379,6 +379,7 @@ export async function findIllustration(card, options = {}) {
       }
     }
   }
+  if (options.skipGeneration) return null;
   // 2. Fallback: DeepSeek generates an original SVG if an API key is configured.
   try {
     const generated = await generateWithDeepSeek(card, {
