@@ -347,6 +347,7 @@ export default function AdminApp() {
   const [message, setMessage] = useState("");
   const [query, setQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
+  const [cardSort, setCardSort] = useState<"new" | "old" | "default">("new");
   const [cardForm, setCardForm] = useState<CardForm | null>(null);
   const [cardError, setCardError] = useState("");
   const [busyIllustration, setBusyIllustration] = useState(false);
@@ -426,14 +427,26 @@ export default function AdminApp() {
   const sources = useMemo(() => readFeedSources(), [revision]);
   const meta = useMemo(() => readFeedMeta(), [revision]);
 
-  const filteredRows = rows.filter((row) => {
-    const needle = query.trim().toLowerCase().replaceAll("ё", "е");
-    const haystack = normalize(row.raw.title + " " + row.raw.id + " " + row.raw.category).replaceAll("ё", "е");
-    return (
-      (!needle || haystack.includes(needle)) &&
-      (!categoryFilter || row.raw.category === categoryFilter)
-    );
-  });
+  const rowAddedTime = (row: CardRow) => {
+    const value =
+      row.raw.publishedAt || row.raw.createdAt || row.raw.updatedAt || "";
+    const time = Date.parse(value);
+    return Number.isFinite(time) ? time : 0;
+  };
+  const filteredRows = rows
+    .filter((row) => {
+      const needle = query.trim().toLowerCase().replaceAll("ё", "е");
+      const haystack = normalize(row.raw.title + " " + row.raw.id + " " + row.raw.category).replaceAll("ё", "е");
+      return (
+        (!needle || haystack.includes(needle)) &&
+        (!categoryFilter || row.raw.category === categoryFilter)
+      );
+    })
+    .sort((a, b) => {
+      if (cardSort === "default") return 0;
+      const diff = rowAddedTime(b) - rowAddedTime(a);
+      return cardSort === "new" ? diff : -diff;
+    });
   const publishedCount = cards.length;
   const draftCount = rows.filter((row) => row.published === false).length;
   const enabledSources = sources.filter((source) => source.enabled).length;
@@ -874,6 +887,17 @@ export default function AdminApp() {
               {CATEGORIES.map((category) => (
                 <option key={category}>{category}</option>
               ))}
+            </select>
+            <select
+              aria-label="Сортировка карточек"
+              value={cardSort}
+              onChange={(event) =>
+                setCardSort(event.target.value as "new" | "old" | "default")
+              }
+            >
+              <option value="new">Сначала новые</option>
+              <option value="old">Сначала старые</option>
+              <option value="default">По умолчанию</option>
             </select>
             <button
               className="admin-primary"

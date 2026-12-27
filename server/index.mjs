@@ -156,10 +156,19 @@ export function createApp({ pool, vapid, githubFetch, illustrationFetch, mailer,
   async function mergedCards() {
     const [deletedRows, cardRows] = await Promise.all([
       pool.query("SELECT id FROM deleted_cards"),
-      pool.query("SELECT id, data FROM cards"),
+      pool.query("SELECT id, data, updated_at FROM cards"),
     ]);
     const deleted = new Set(deletedRows.rows.map((row) => row.id));
-    const overrides = new Map(cardRows.rows.map((row) => [row.id, row.data]));
+    const overrides = new Map(
+      cardRows.rows.map((row) => [
+        row.id,
+        { data: row.data, updatedAt: row.updated_at?.toISOString?.() ?? null },
+      ]),
+    );
+    const withDate = (card, updatedAt) =>
+      card.createdAt || card.publishedAt || !updatedAt
+        ? card
+        : { ...card, createdAt: updatedAt };
     const result = [];
     const seen = new Set();
     for (const base of baseCards) {
@@ -167,12 +176,14 @@ export function createApp({ pool, vapid, githubFetch, illustrationFetch, mailer,
       seen.add(base.id);
       const override = overrides.get(base.id);
       if (override) {
-        if (override.verificationStatus === "verified") result.push(override);
+        if (override.data.verificationStatus === "verified")
+          result.push(withDate(override.data, override.updatedAt));
       } else if (base.verificationStatus === "verified") result.push(base);
     }
     for (const [id, override] of overrides) {
       if (seen.has(id) || deleted.has(id)) continue;
-      if (override.verificationStatus === "verified") result.push(override);
+      if (override.data.verificationStatus === "verified")
+        result.push(withDate(override.data, override.updatedAt));
     }
     return result;
   }

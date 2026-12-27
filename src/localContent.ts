@@ -172,9 +172,16 @@ export function saveAdminContent(next: AdminContent) {
 
 export function upsertAdminCard(card: RawContentCard) {
   const current = readAdminContent();
+  const existing = current.cards.find((item) => item.id === card.id);
+  const now = new Date().toISOString();
+  const stamped: RawContentCard = {
+    ...card,
+    createdAt: card.createdAt ?? existing?.createdAt ?? now,
+    updatedAt: now,
+  };
   const cards = current.cards.some((item) => item.id === card.id)
-    ? current.cards.map((item) => (item.id === card.id ? card : item))
-    : [...current.cards, card];
+    ? current.cards.map((item) => (item.id === card.id ? stamped : item))
+    : [...current.cards, stamped];
   saveAdminContent({
     cards,
     deleted: current.deleted.filter((id) => id !== card.id),
@@ -220,7 +227,14 @@ export function appendFeedCache(entries: CachedFeedCard[]) {
   for (const entry of entries) {
     if (ids.has(entry.card.id)) continue;
     ids.add(entry.card.id);
-    next.push(entry);
+    const card =
+      entry.card.createdAt || entry.card.publishedAt
+        ? entry.card
+        : {
+            ...entry.card,
+            createdAt: new Date(entry.fetchedAt || Date.now()).toISOString(),
+          };
+    next.push({ ...entry, card });
     if (entry.status === "pending") pending++;
     else if (entry.status !== "rejected") added++;
   }
