@@ -199,9 +199,9 @@ export function resetBaseCard(id: string) {
 export function deleteCatalogCard(id: string) {
   const current = readAdminContent();
   const wasAdmin = current.cards.some((item) => item.id === id);
-  const deleted = baseIds.has(id)
-    ? [...new Set([...current.deleted, id])]
-    : current.deleted;
+  // Скрываем карточку из любого источника (база, сервер, лента), чтобы она
+  // действительно исчезала из списка и не возвращалась после обновления каталога.
+  const deleted = [...new Set([...current.deleted, id])];
   saveAdminContent({
     cards: current.cards.filter((item) => item.id !== id),
     deleted,

@@ -69,6 +69,13 @@ describe("Локальные правки админки", () => {
     resetBaseCard(id);
     expect(catalog.byId(id)).toBeTruthy();
   });
+  it("удаляет серверную карточку из локального списка", () => {
+    const remote = { ...adminCard({ id: "remote-delete", title: "Серверная для удаления" }), relatedCardIds: [] };
+    saveRemoteCards([remote]);
+    expect(catalog.byId("remote-delete")).toBeTruthy();
+    deleteCatalogCard("remote-delete");
+    expect(catalog.byId("remote-delete")).toBeUndefined();
+  });
   it("загружает серверный каталог с новыми карточками", () => {
     const remote = { ...adminCard({ id: "remote-card", title: "Серверная карточка" }), relatedCardIds: [] };
     saveRemoteCards([remote]);

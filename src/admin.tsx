@@ -348,6 +348,7 @@ export default function AdminApp() {
   const [query, setQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
   const [cardSort, setCardSort] = useState<"new" | "old" | "default">("new");
+  const [showDeleted, setShowDeleted] = useState(false);
   const [cardForm, setCardForm] = useState<CardForm | null>(null);
   const [cardError, setCardError] = useState("");
   const [busyIllustration, setBusyIllustration] = useState(false);
@@ -436,6 +437,7 @@ export default function AdminApp() {
   };
   const filteredRows = rows
     .filter((row) => {
+      if (row.deleted && !showDeleted) return false;
       const needle = query.trim().toLowerCase().replaceAll("ё", "е");
       const haystack = normalize(row.raw.title + " " + row.raw.id + " " + row.raw.category).replaceAll("ё", "е");
       return (
@@ -546,13 +548,24 @@ export default function AdminApp() {
     }
   }
 
+  async function removeCardById(id: string) {
+    deleteCatalogCard(id);
+    refresh();
+    if (getToken()) {
+      try {
+        await api.adminDeleteCard(id);
+        await refreshServerContent();
+      } catch {
+        /* локально карточка уже удалена */
+      }
+      refresh();
+    }
+    notify("Карточка удалена");
+  }
+
   function removeCard(row: CardRow) {
     if (row.deleted) return;
-    if (row.origin === "base" || row.origin === "admin") {
-      deleteCatalogCard(row.raw.id);
-      refresh();
-      notify(row.origin === "base" ? "Базовая карточка скрыта локально" : "Карточка удалена");
-    }
+    void removeCardById(row.raw.id);
   }
 
   async function syncSource(source: FeedSource, removed = false) {
@@ -907,6 +920,14 @@ export default function AdminApp() {
               <option value="old">Сначала старые</option>
               <option value="default">По умолчанию</option>
             </select>
+            <label className="admin-muted" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+              <input
+                type="checkbox"
+                checked={showDeleted}
+                onChange={(event) => setShowDeleted(event.target.checked)}
+              />
+              Скрытые ({rows.filter((row) => row.deleted).length})
+            </label>
             <button
               className="admin-primary"
               onClick={() => {
@@ -1115,10 +1136,14 @@ export default function AdminApp() {
                     type="button"
                     className="admin-ghost"
                     onClick={() => {
-                      resetBaseCard(cardForm.id);
+                      if (baseIds.has(cardForm.id)) {
+                        resetBaseCard(cardForm.id);
+                        refresh();
+                        notify("Возвращена базовая версия");
+                      } else {
+                        void removeCardById(cardForm.id);
+                      }
                       setCardForm(null);
-                      refresh();
-                      notify(baseIds.has(cardForm.id) ? "Возвращена базовая версия" : "Карточка удалена");
                     }}
                   >
                     <RotateCcw size={15} /> {baseIds.has(cardForm.id) ? "Вернуть базовую версию" : "Удалить карточку"}
@@ -1214,7 +1239,7 @@ export default function AdminApp() {
                     >
                       <RotateCcw size={15} /> Вернуть
                     </button>
-                  ) : row.origin !== "feed" ? (
+                  ) : (
                     <button
                       type="button"
                       className="admin-ghost danger"
@@ -1222,7 +1247,7 @@ export default function AdminApp() {
                     >
                       <Trash2 size={15} /> Удалить
                     </button>
-                  ) : null}
+                  )}
                 </div>
               </article>
             ))}
