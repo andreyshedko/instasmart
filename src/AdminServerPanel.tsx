@@ -178,7 +178,7 @@ export function AdminServerPanel() {
     // Сразу убираем из очереди, не дожидаясь перезагрузки списка.
     setPending((items) => items.filter((row) => row.raw.id !== card.id));
     try {
-      await api.adminSaveCard({ ...card, verificationStatus: "verified" });
+      await api.adminApproveCard(card.id);
       await refreshServerContent();
       await load().catch(() => undefined);
       setMessage(`Карточка опубликована: ${card.title}`);
@@ -230,6 +230,11 @@ export function AdminServerPanel() {
         и источники, push-уведомления и журнал ошибок клиентов. Локальная админка
         продолжает работать офлайн.
       </div>
+      {message && (
+        <p className="admin-notice" role="status" aria-live="polite">
+          {message}
+        </p>
+      )}
       {!user && (
         <div className="admin-form">
           <div className="admin-form-head">
@@ -353,11 +358,6 @@ export function AdminServerPanel() {
             ))}
           </div>
         </>
-      )}
-      {message && (
-        <p className="admin-notice" role="status" aria-live="polite">
-          {message}
-        </p>
       )}
     </section>
   );

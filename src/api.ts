@@ -211,6 +211,11 @@ export const api = {
         published: boolean;
       }>
     >("/api/admin/cards"),
+  adminApproveCard: (id: string) =>
+    apiRequest<{ card: RawContentCard }>(
+      "/api/admin/cards/" + encodeURIComponent(id) + "/approve",
+      { method: "POST" },
+    ),
   adminSaveCard: (card: RawContentCard) =>
     apiRequest<{ card: RawContentCard }>("/api/admin/cards/" + encodeURIComponent(card.id), {
       method: "PUT",

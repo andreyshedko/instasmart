@@ -1005,6 +1005,26 @@ export function createApp({ pool, vapid, githubFetch, illustrationFetch, mailer,
     }
   });
 
+  app.post("/api/admin/cards/:id/approve", admin, async (req, res, next) => {
+    try {
+      const id = req.params.id;
+      const result = await pool.query(
+        `UPDATE cards
+         SET data = jsonb_set(data, '{verificationStatus}', '"verified"'::jsonb),
+             updated_at = now(), updated_by = $2
+         WHERE id = $1
+         RETURNING id, data`,
+        [id, req.user.id],
+      );
+      if (!result.rowCount)
+        return res.status(404).json({ error: "Карточка не найдена" });
+      await pool.query("DELETE FROM deleted_cards WHERE id = $1", [id]);
+      res.json({ card: result.rows[0].data });
+    } catch (error) {
+      next(error);
+    }
+  });
+
   app.put("/api/admin/cards/:id", admin, async (req, res, next) => {
     try {
       const id = req.params.id;

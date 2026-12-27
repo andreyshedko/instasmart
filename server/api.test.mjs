@@ -485,10 +485,9 @@ test("cron добавления карточек: источники, дубли
   assert.equal(second.status, 200);
   assert.equal(second.data.pending, 0);
 
-  const approved = await api("/api/admin/cards/cron-card-1", {
-    method: "PUT",
+  const approved = await api("/api/admin/cards/cron-card-1/approve", {
+    method: "POST",
     token: adminToken,
-    body: { ...pending.raw, verificationStatus: "verified" },
   });
   assert.equal(approved.status, 200);
   const contentAfterApprove = await api("/api/content");
