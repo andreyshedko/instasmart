@@ -355,6 +355,11 @@ export default function AdminApp() {
   const [sourceError, setSourceError] = useState("");
   const [busySource, setBusySource] = useState("");
   const refresh = () => setRevision((value) => value + 1);
+  useEffect(() => {
+    const onContent = () => setRevision((value) => value + 1);
+    window.addEventListener("curious-content-updated", onContent);
+    return () => window.removeEventListener("curious-content-updated", onContent);
+  }, []);
   const notify = (value: string) => {
     setMessage(value);
     setTimeout(() => setMessage(""), 4000);
