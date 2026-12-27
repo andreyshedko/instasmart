@@ -8,8 +8,10 @@ import {
   readAdminContent,
   resetAdminContent,
   resetBaseCard,
+  saveRemoteCards,
   upsertAdminCard,
 } from "./localContent";
+import { readRemoteCards } from "./localContent";
 import { saveFeedSources, readFeedMeta } from "./feed";
 
 function mockStorage(): Storage {
@@ -66,6 +68,12 @@ describe("Локальные правки админки", () => {
     expect(catalog.byId(id)).toBeUndefined();
     resetBaseCard(id);
     expect(catalog.byId(id)).toBeTruthy();
+  });
+  it("загружает серверный каталог с новыми карточками", () => {
+    const remote = { ...adminCard({ id: "remote-card", title: "Серверная карточка" }), relatedCardIds: [] };
+    saveRemoteCards([remote]);
+    expect(catalog.byId("remote-card")?.title).toBe("Серверная карточка");
+    expect(readRemoteCards()).toHaveLength(1);
   });
   it("удаляет добавленную локальную карточку", () => {
     upsertAdminCard(adminCard());

@@ -1,6 +1,6 @@
 import { baseCards, baseIds, setPublishedCards } from "./catalog";
 import { normalizeCard, type ContentCard, type RawContentCard } from "./content";
-import { sanitizeRawCard } from "./ingest";
+import { sanitizeRawCard, type KnownCard } from "./ingest";
 
 const ADMIN_KEY = "curious.adminContent";
 const FEED_KEY = "curious.feedCards";
@@ -107,9 +107,22 @@ export function applyLocalContent() {
   const remoteRaw = readRemoteCards();
   if (remoteRaw?.length) {
     const remoteCards: ContentCard[] = [];
+    // Все id из серверного каталога известны заранее: иначе первая же карточка
+    // не находит relatedCardIds и отбрасывается вместе со всем каталогом.
+    const remoteKnown: KnownCard[] = [
+      ...baseCards.map((card) => ({ id: card.id, category: card.category })),
+      ...remoteRaw
+        .filter(
+          (raw) =>
+            typeof raw?.id === "string" &&
+            typeof raw?.category === "string" &&
+            raw.id.length > 0,
+        )
+        .map((raw) => ({ id: raw.id, category: raw.category })),
+    ];
     for (const raw of remoteRaw) {
       try {
-        const clean = sanitizeRawCard(raw, remoteCards, { allowDraft: true });
+        const clean = sanitizeRawCard(raw, remoteKnown, { allowDraft: true });
         if (clean.verificationStatus !== "verified") continue;
         const normalized = normalizeCard(clean);
         const index = remoteCards.findIndex((card) => card.id === normalized.id);
