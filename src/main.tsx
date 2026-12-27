@@ -439,10 +439,6 @@ function App() {
         <button className="settings" onClick={() => D("settings")}>
           <Settings size={19} /> Настройки
         </button>
-        <div className="local">
-          <span />
-          Ваше любопытство — только ваше
-        </div>
       </aside>
       <main id="main-content" tabIndex={-1}>
         <header>
