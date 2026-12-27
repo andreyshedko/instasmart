@@ -3,7 +3,7 @@ import { AdminServerPanel } from "./AdminServerPanel";
 import { exportAnalytics } from "./analyticsExport";
 import { useStore } from "./store";
 import { assetUrl } from "./native";
-import { downloadBlob, generateReel } from "./reelCanvas";
+import { generateReel } from "./reelCanvas";
 import { api, getToken, githubStartUrl, setToken, serverEnabled, type ApiUser } from "./api";
 import { currentUser, notifyAuthChange, onAuthChange } from "./cloudSync";
 import { refreshServerContent } from "./serverContent";
@@ -11,6 +11,7 @@ import {
   LogIn,
   ArrowLeft,
   CheckCircle2,
+  Copy,
   Download,
   FileJson,
   Film,
@@ -22,6 +23,7 @@ import {
   Search,
   Trash2,
   Upload,
+  X,
   XCircle,
 } from "lucide-react";
 import "./admin.css";
@@ -356,6 +358,23 @@ export default function AdminApp() {
   const [illustrationAttempt, setIllustrationAttempt] = useState(0);
   const [reelBusy, setReelBusy] = useState<string | null>(null);
   const [reelProgress, setReelProgress] = useState({ elapsed: 0, total: 0 });
+  const [reelPreview, setReelPreview] = useState<{
+    cardId: string;
+    title: string;
+    videoUrl: string;
+    coverUrl: string | null;
+    caption: string;
+    extension: "mp4";
+    duration: number;
+    scenes: number;
+  } | null>(null);
+  const [imagePreview, setImagePreview] = useState<{
+    url: string;
+    alt: string;
+    author?: string;
+    license?: string;
+    sourceUrl?: string;
+  } | null>(null);
   const [sourceForm, setSourceForm] = useState<FeedSource | null>(null);
   const [sourceError, setSourceError] = useState("");
   const [busySource, setBusySource] = useState("");
@@ -365,6 +384,13 @@ export default function AdminApp() {
     window.addEventListener("curious-content-updated", onContent);
     return () => window.removeEventListener("curious-content-updated", onContent);
   }, []);
+  useEffect(() => {
+    if (!reelPreview) return;
+    return () => {
+      URL.revokeObjectURL(reelPreview.videoUrl);
+      if (reelPreview.coverUrl) URL.revokeObjectURL(reelPreview.coverUrl);
+    };
+  }, [reelPreview]);
   const notify = (value: string) => {
     setMessage(value);
     setTimeout(() => setMessage(""), 4000);
@@ -676,20 +702,19 @@ export default function AdminApp() {
       } finally {
         if (proxiedUrl) URL.revokeObjectURL(proxiedUrl);
       }
-      downloadBlob(result.blob, `reel-${card.id}.${result.extension}`);
-      if (result.coverBlob) downloadBlob(result.coverBlob, `reel-${card.id}-cover.png`);
-      let captionCopied = false;
-      try {
-        await navigator.clipboard.writeText(result.caption);
-        captionCopied = true;
-      } catch {
-        captionCopied = false;
-      }
-      if (!captionCopied)
-        downloadBlob(new Blob([result.caption], { type: "text/plain;charset=utf-8" }), `reel-${card.id}-caption.txt`);
-      notify(
-        `Рилс готов: reel-${card.id}.${result.extension} (${result.duration.toFixed(1)} с, сцен: ${result.scenes})${captionCopied ? " · подпись скопирована" : " · подпись скачана"}`,
-      );
+      const videoUrl = URL.createObjectURL(result.blob);
+      const coverUrl = result.coverBlob ? URL.createObjectURL(result.coverBlob) : null;
+      setReelPreview({
+        cardId: card.id,
+        title: card.title,
+        videoUrl,
+        coverUrl,
+        caption: result.caption,
+        extension: result.extension,
+        duration: result.duration,
+        scenes: result.scenes,
+      });
+      notify(`Рилс готов (${result.duration.toFixed(1)} с) — проверьте предпросмотр перед скачиванием`);
     } catch (error) {
       notify(error instanceof Error ? error.message : "Не удалось создать рилс");
     } finally {
@@ -1089,11 +1114,27 @@ export default function AdminApp() {
                   </span>
                 </div>
                 {cardForm.imageUrl && (
-                  <img
-                    className="admin-image-preview"
-                    src={cardForm.imageUrl}
-                    alt={cardForm.imageAlt || "Превью иллюстрации"}
-                  />
+                  <button
+                    type="button"
+                    className="admin-image-preview-button"
+                    title="Открыть предпросмотр иллюстрации"
+                    onClick={() =>
+                      setImagePreview({
+                        url: cardForm.imageUrl,
+                        alt: cardForm.imageAlt || "Превью иллюстрации",
+                        author: cardForm.imageAuthor,
+                        license: cardForm.imageLicense,
+                        sourceUrl: cardForm.imageSourceUrl,
+                      })
+                    }
+                  >
+                    <img
+                      className="admin-image-preview"
+                      src={cardForm.imageUrl}
+                      alt={cardForm.imageAlt || "Превью иллюстрации"}
+                    />
+                    <span className="admin-muted">Нажмите, чтобы увеличить</span>
+                  </button>
                 )}
                 <label className="admin-ghost file-button admin-upload">
                   Загрузить файл иллюстрации
@@ -1577,8 +1618,9 @@ export default function AdminApp() {
                 <code>--ids venus,octopus</code>. Также у каждой карточки в списке
                 есть кнопка «Сделать рилс»: она подбирает иллюстрацию для обложки
                 (фото из Openverse/DeepSeek или оригинальную SVG), кодирует MP4
-                (H.264) прямо в браузере (Chrome/Safari/Firefox, обычно 3–10 секунд),
-                скачивает обложку и копирует подпись в буфер обмена.
+                (H.264) прямо в браузере (Chrome/Safari/Firefox, обычно 3–10 секунд)
+                и открывает предпросмотр с видео, обложкой, подписью и кнопками
+                скачивания MP4/PNG и копирования подписи.
               </p>
             </article>
             <article className="admin-card">
@@ -1633,6 +1675,125 @@ export default function AdminApp() {
         </section>
       )}
 
+      {reelPreview && (
+        <div
+          className="admin-preview-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Предпросмотр рилса"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) setReelPreview(null);
+          }}
+        >
+          <div className="admin-preview-modal">
+            <div className="admin-preview-head">
+              <h2>Предпросмотр рилса</h2>
+              <button
+                type="button"
+                className="admin-ghost"
+                aria-label="Закрыть предпросмотр"
+                onClick={() => setReelPreview(null)}
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="admin-reel-layout">
+              <div className="admin-reel-video">
+                <video
+                  src={reelPreview.videoUrl}
+                  controls
+                  autoPlay
+                  loop
+                  muted
+                  playsInline
+                />
+              </div>
+              <div className="admin-reel-side">
+                <h3>{reelPreview.title}</h3>
+                <p className="admin-muted">
+                  {reelPreview.duration.toFixed(1)} с · сцен: {reelPreview.scenes} ·{" "}
+                  {reelPreview.extension.toUpperCase()} · 1080×1920
+                </p>
+                {reelPreview.coverUrl && (
+                  <img
+                    className="admin-image-preview"
+                    src={reelPreview.coverUrl}
+                    alt="Обложка рилса"
+                  />
+                )}
+                <pre className="admin-reel-caption">{reelPreview.caption}</pre>
+                <div className="admin-form-actions">
+                  <a
+                    className="admin-primary"
+                    href={reelPreview.videoUrl}
+                    download={`reel-${reelPreview.cardId}.${reelPreview.extension}`}
+                  >
+                    <Download size={15} /> Скачать {reelPreview.extension.toUpperCase()}
+                  </a>
+                  {reelPreview.coverUrl && (
+                    <a
+                      className="admin-ghost"
+                      href={reelPreview.coverUrl}
+                      download={`reel-${reelPreview.cardId}-cover.png`}
+                    >
+                      <Download size={15} /> Обложка PNG
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    className="admin-ghost"
+                    onClick={() => {
+                      void navigator.clipboard
+                        .writeText(reelPreview.caption)
+                        .then(() => notify("Подпись скопирована"))
+                        .catch(() => notify("Не удалось скопировать подпись"));
+                    }}
+                  >
+                    <Copy size={15} /> Скопировать подпись
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+      {imagePreview && (
+        <div
+          className="admin-preview-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Предпросмотр иллюстрации"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) setImagePreview(null);
+          }}
+        >
+          <div className="admin-preview-modal admin-image-modal">
+            <div className="admin-preview-head">
+              <h2>Предпросмотр иллюстрации</h2>
+              <button
+                type="button"
+                className="admin-ghost"
+                aria-label="Закрыть предпросмотр"
+                onClick={() => setImagePreview(null)}
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <img className="admin-image-full" src={imagePreview.url} alt={imagePreview.alt} />
+            <p className="admin-muted">
+              {[imagePreview.author, imagePreview.license].filter(Boolean).join(" · ")}
+              {imagePreview.sourceUrl ? (
+                <>
+                  {" · "}
+                  <a href={imagePreview.sourceUrl} target="_blank" rel="noreferrer">
+                    источник
+                  </a>
+                </>
+              ) : null}
+            </p>
+          </div>
+        </div>
+      )}
       {message && (
         <div className="admin-toast" role="status" aria-live="polite">
           {message}
