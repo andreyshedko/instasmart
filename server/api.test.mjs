@@ -56,6 +56,38 @@ const illustrationFetch = async (url) => {
   if (target.includes("api.openverse.org")) {
     if (illustrationMode === "none" || (illustrationMode === "by" && target.includes("cc0")))
       return Response.json({ results: [] });
+    if (illustrationMode === "flowers") {
+      return Response.json({
+        results: [
+          {
+            url: "https://images.example.org/flowers.jpg",
+            title: "Beautiful flowers in garden",
+            creator: "Test Photographer",
+            license: "cc0",
+            license_version: "1.0",
+            width: 1200,
+            height: 800,
+            foreign_landing_url: "https://example.org/flowers",
+          },
+        ],
+      });
+    }
+    if (illustrationMode === "mug") {
+      return Response.json({
+        results: [
+          {
+            url: "https://images.example.org/mug.jpg",
+            title: "Coffee Mug Cup",
+            creator: "Test Photographer",
+            license: "cc0",
+            license_version: "1.0",
+            width: 1200,
+            height: 800,
+            foreign_landing_url: "https://example.org/mug",
+          },
+        ],
+      });
+    }
     return Response.json({
       results: [
         {
@@ -830,6 +862,25 @@ test("подбор иллюстрации: открытый источник, з
   assert.equal(local.data.image.kind, "original");
   assert.equal(local.data.image.author, "Редакция «УмЛента»");
   assert.match(local.data.image.url, /^data:image\/svg\+xml/);
+
+  illustrationMode = "flowers";
+  const irrelevant = await api("/api/admin/illustration", {
+    method: "POST",
+    token: adminToken,
+    body: { title: "Сколько стоит кружка, которая уже ваша?", category: "Практические знания" },
+  });
+  assert.equal(irrelevant.status, 200);
+  assert.equal(irrelevant.data.image.kind, "original");
+
+  illustrationMode = "mug";
+  const relevant = await api("/api/admin/illustration", {
+    method: "POST",
+    token: adminToken,
+    body: { title: "Сколько стоит кружка, которая уже ваша?", category: "Практические знания" },
+  });
+  assert.equal(relevant.status, 200);
+  assert.equal(relevant.data.image.kind, "stock");
+  assert.match(relevant.data.image.url, /mug\.jpg/);
 });
 
 test("ошибки клиентов, push-подписка и мониторинг", async () => {

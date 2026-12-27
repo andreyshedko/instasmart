@@ -1,23 +1,152 @@
 import { createHash } from "node:crypto";
 
 const categoryQueries = {
-  Психология: "psychology mind emotion",
-  Наука: "science laboratory physics",
-  История: "history archive manuscript",
-  Философия: "philosophy sculpture thinking",
-  Бизнес: "business office meeting",
-  "Деньги и экономика": "coins economy finance",
-  Технологии: "technology circuit computer",
-  "Человеческий мозг": "brain neurons mind",
-  Отношения: "people conversation friendship",
-  Космос: "space nebula stars",
-  "Биология и природа": "nature wildlife plants",
-  "Искусство и культура": "art painting museum",
-  Книги: "old books library",
-  "Практические знания": "tools workshop hands",
-  "Удивительные факты": "macro nature pattern",
-  "Логика и парадоксы": "geometry puzzle abstract",
+  Психология: "psychology mind",
+  Наука: "science laboratory",
+  История: "history archive",
+  Философия: "philosophy sculpture",
+  Бизнес: "business office",
+  "Деньги и экономика": "coins money",
+  Технологии: "technology computer",
+  "Человеческий мозг": "brain",
+  Отношения: "people talking",
+  Космос: "space nebula",
+  "Биология и природа": "nature wildlife",
+  "Искусство и культура": "painting museum",
+  Книги: "old books",
+  "Практические знания": "workshop tools",
+  "Удивительные факты": "macro nature",
+  "Логика и парадоксы": "puzzle geometry",
 };
+
+// Русские визуальные ключи → конкретные английские запросы для Openverse.
+// Openverse ищет по английским метаданным, поэтому запрос строится из темы
+// карточки, а не только из категории.
+const titleRules = [
+  [/кружк|чашк|бокал/i, "mug cup"],
+  [/кофе/i, "coffee cup"],
+  [/монет/i, "coins"],
+  [/осьминог/i, "octopus"],
+  [/венер/i, "venus planet"],
+  [/лун[аеуы]/i, "moon"],
+  [/солнц/i, "sun"],
+  [/марс/i, "mars planet"],
+  [/земл/i, "earth planet"],
+  [/телескоп/i, "telescope"],
+  [/ракет/i, "rocket"],
+  [/спутник/i, "satellite"],
+  [/компас/i, "compass map"],
+  [/корабл|парус/i, "sailing ship"],
+  [/книг|роман|рукопис|библиотек|фолиант/i, "old books"],
+  [/картин|живопис|художник/i, "painting art"],
+  [/скульптур/i, "sculpture"],
+  [/театр/i, "theatre stage"],
+  [/музык|скрипк|роял|гитар|песн/i, "musical instrument"],
+  [/мозг/i, "brain"],
+  [/сердц/i, "heart"],
+  [/глаз|зрен/i, "eye"],
+  [/цвет(ы|ок|к[аи]|ов)/i, "flowers"],
+  [/цвет/i, "color palette"],
+  [/тень/i, "shadow"],
+  [/зеркал/i, "mirror"],
+  [/свет/i, "light beam"],
+  [/звук|волн/i, "sound wave"],
+  [/прилив|море|океан|вода|воды/i, "ocean water"],
+  [/лёд|льд/i, "ice"],
+  [/пар( |$)|облак|туман/i, "steam clouds"],
+  [/дерев|бревн|балк|лес/i, "wood forest"],
+  [/птиц/i, "bird"],
+  [/рыб/i, "fish"],
+  [/кит/i, "whale"],
+  [/пчел|мурав|насеком|бабочк/i, "insects"],
+  [/гриб/i, "mushroom"],
+  [/собак|пёс|пес /i, "dog"],
+  [/кошк|кот /i, "cat"],
+  [/город|улиц/i, "city street"],
+  [/дом|здани|башн/i, "house building"],
+  [/мост/i, "bridge"],
+  [/окн/i, "window"],
+  [/двер/i, "door"],
+  [/гор[аыу]|горн/i, "mountains"],
+  [/звезд|неб/i, "stars night sky"],
+  [/космос|планет/i, "space nebula"],
+  [/компьют|ноутбук|программ|интернет/i, "computer laptop"],
+  [/телефон|смартфон/i, "smartphone"],
+  [/робот/i, "robot"],
+  [/кристалл|алмаз/i, "crystal"],
+  [/часы|врем/i, "clock"],
+  [/суп|ложк/i, "soup spoon"],
+  [/хлеб/i, "bread"],
+  [/яблок/i, "apple"],
+  [/поезд/i, "train"],
+  [/самолёт|самолет/i, "airplane"],
+  [/велосипед/i, "bicycle"],
+  [/машин|автомобил/i, "car"],
+  [/деньг|купюр/i, "money"],
+  [/банк/i, "bank building"],
+  [/магазин|рынок/i, "market shop"],
+  [/завод|фабрик/i, "factory"],
+  [/письм/i, "letter writing"],
+  [/карт[аеуы]/i, "map"],
+  [/печат|шрифт/i, "printing press"],
+  [/динозавр/i, "dinosaur"],
+  [/змея|лягушк|черепах/i, "reptile"],
+  [/тигр|лев |слон|волк|лис[аы]|заяц|белк/i, "wild animals"],
+];
+const visualTags = {
+  свет: "light beam",
+  литература: "old books",
+  архив: "archive",
+  материал: "texture material",
+  звук: "sound wave",
+  море: "ocean water",
+  космос: "space nebula",
+  театр: "theatre stage",
+  путешествия: "travel landscape",
+  реализм: "painting art",
+  луна: "moon",
+  чтение: "reading book",
+  картина: "painting art",
+};
+
+function searchQueries(card) {
+  const text = String(card.title ?? "");
+  const queries = [];
+  for (const [pattern, query] of titleRules) {
+    if (pattern.test(text) && !queries.includes(query)) queries.push(query);
+    if (queries.length >= 2) break;
+  }
+  if (!queries.length) {
+    for (const tag of card.tags ?? []) {
+      const query = visualTags[String(tag).toLowerCase()];
+      if (query && !queries.includes(query)) queries.push(query);
+      if (queries.length >= 1) break;
+    }
+  }
+  const category = categoryQueries[String(card.category ?? "")];
+  if (category && !queries.includes(category)) queries.push(category);
+  return queries.slice(0, 2);
+}
+
+function normalize(value) {
+  return String(value ?? "").toLowerCase().replaceAll("ё", "е");
+}
+
+function resultMatchesQuery(item, query) {
+  const words = normalize(query)
+    .split(/\s+/)
+    .filter((word) => word.length >= 3);
+  if (!words.length) return true;
+  const tags = Array.isArray(item?.tags)
+    ? item.tags
+        .map((tag) => (typeof tag === "string" ? tag : tag?.name ?? ""))
+        .join(" ")
+    : "";
+  const haystack = normalize(
+    [item?.title, item?.description, item?.creator, tags].filter(Boolean).join(" "),
+  );
+  return words.some((word) => haystack.includes(word));
+}
 
 const palettes = [
   ["#995c50", "#35273c", "#ffdda4"],
@@ -123,7 +252,7 @@ async function searchOpenverse(query, licenses, fetchImpl) {
     encodeURIComponent(query) +
     "&license=" +
     encodeURIComponent(licenses) +
-    "&page_size=8&mature=false";
+    "&page_size=12&mature=false";
   const data = await fetchJson(
     fetchImpl,
     url,
@@ -137,6 +266,7 @@ async function searchOpenverse(query, licenses, fetchImpl) {
     if (!allowed.has(String(item.license))) continue;
     if ((item.width ?? 0) > 0 && item.width < 600) continue;
     if ((item.height ?? 0) > 0 && item.height < 300) continue;
+    if (!resultMatchesQuery(item, query)) continue;
     const licenseLabel =
       item.license === "cc0"
         ? "CC0"
@@ -209,17 +339,18 @@ async function generateWithDeepSeek(card, options) {
 
 export async function findIllustration(card, options = {}) {
   const fetchImpl = options.fetchImpl ?? globalThis.fetch;
-  const category = String(card.category ?? "");
-  const query = [categoryQueries[category] ?? "editorial abstract", card.legend ?? ""]
-    .join(" ")
-    .trim();
-  // 1. Recommended free sources first: CC0/Public Domain, then CC BY with attribution.
-  for (const licenses of ["cc0,pdm", "by"]) {
-    try {
-      const found = await searchOpenverse(query, licenses, fetchImpl);
-      if (found) return found;
-    } catch {
-      /* try next source */
+  const queries = searchQueries(card);
+  // 1. Recommended free sources first: CC0/Public Domain, затем CC BY с атрибуцией.
+  // Ищем по конкретным визуальным словам из заголовка/тегов, а не только по категории;
+  // результаты без совпадения с запросом отбрасываются, чтобы не подставлять случайные фото.
+  for (const query of queries) {
+    for (const licenses of ["cc0,pdm", "by"]) {
+      try {
+        const found = await searchOpenverse(query, licenses, fetchImpl);
+        if (found) return found;
+      } catch {
+        /* try next source */
+      }
     }
   }
   // 2. Fallback: DeepSeek generates an original SVG if an API key is configured.
