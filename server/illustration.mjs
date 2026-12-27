@@ -254,13 +254,15 @@ async function fetchJson(fetchImpl, url, options, timeoutMs = 8000) {
   }
 }
 
-async function searchOpenverse(query, licenses, fetchImpl) {
+async function searchOpenverse(query, licenses, fetchImpl, page = 1) {
   const url =
     "https://api.openverse.org/v1/images/?q=" +
     encodeURIComponent(query) +
     "&license=" +
     encodeURIComponent(licenses) +
-    "&page_size=12&mature=false";
+    "&page_size=20&page=" +
+    String(Math.max(1, Math.round(page))) +
+    "&mature=false";
   const data = await fetchJson(
     fetchImpl,
     url,
@@ -355,29 +357,27 @@ export async function findIllustration(card, options = {}) {
   // Ищем по конкретным визуальным словам из заголовка/тегов, а не только по категории;
   // результаты без совпадения с запросом отбрасываются, чтобы не подставлять случайные фото.
   // Повторное нажатие «Подобрать иллюстрацию» (variant) выдаёт следующий подходящий вариант.
-  const stock = [];
   if (!options.skipStock) {
+    // Каждая следующая попытка листает страницы Openverse (до 8) и берёт
+    // другой подходящий результат, чтобы варианты не зацикливались на трёх фото.
+    const seed = hashString((card.id ?? "") + (card.title ?? "")) % 8;
     for (const query of queries) {
       for (const licenses of ["cc0,pdm", "by"]) {
         try {
-          const matches = await searchOpenverse(query, licenses, fetchImpl);
-          if (matches.length) stock.push(...matches);
+          const page = 1 + ((variant + seed) % 8);
+          let matches = await searchOpenverse(query, licenses, fetchImpl, page);
+          if (!matches.length && page !== 1) {
+            matches = await searchOpenverse(query, licenses, fetchImpl, 1);
+          }
+          if (matches.length) {
+            const item = matches[variant % matches.length];
+            if (item) return item;
+          }
         } catch {
           /* try next source */
         }
       }
-      if (stock.length > variant) break;
     }
-  }
-  if (stock.length) {
-    const unique = [];
-    const seen = new Set();
-    for (const item of stock) {
-      if (seen.has(item.url)) continue;
-      seen.add(item.url);
-      unique.push(item);
-    }
-    return unique[variant % unique.length];
   }
   // 2. Fallback: DeepSeek generates an original SVG if an API key is configured.
   try {
