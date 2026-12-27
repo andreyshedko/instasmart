@@ -907,6 +907,7 @@ export function createApp({ pool, vapid, githubFetch, illustrationFetch, mailer,
         deepseekModel: process.env.DEEPSEEK_MODEL,
         deepseekUrl: process.env.DEEPSEEK_API_URL,
         variant,
+        skipStock: body.mode === "generate",
       });
       res.json({ image });
     } catch (error) {

@@ -23,6 +23,9 @@ const categoryQueries = {
 // Openverse ищет по английским метаданным, поэтому запрос строится из темы
 // карточки, а не только из категории.
 const titleRules = [
+  [/затмен/i, "solar eclipse"],
+  [/новолун/i, "new moon"],
+  [/лун[аеуы].*солнц|солнц.*лун[аеуы]/i, "solar eclipse"],
   [/кружк|чашк|бокал/i, "mug cup"],
   [/кофе/i, "coffee cup"],
   [/монет/i, "coins"],
@@ -145,7 +148,12 @@ function resultMatchesQuery(item, query) {
   const haystack = normalize(
     [item?.title, item?.description, item?.creator, tags].filter(Boolean).join(" "),
   );
-  return words.some((word) => haystack.includes(word));
+  // Проверяем целые слова, чтобы запрос "sun" не совпадал с "sunflower",
+  // а "moon" — со случайным словом в имени автора.
+  return words.some((word) => {
+    const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`(^|[^a-z])${escaped}(s|es)?([^a-z]|$)`, "i").test(haystack);
+  });
 }
 
 const palettes = [
@@ -348,16 +356,18 @@ export async function findIllustration(card, options = {}) {
   // результаты без совпадения с запросом отбрасываются, чтобы не подставлять случайные фото.
   // Повторное нажатие «Подобрать иллюстрацию» (variant) выдаёт следующий подходящий вариант.
   const stock = [];
-  for (const query of queries) {
-    for (const licenses of ["cc0,pdm", "by"]) {
-      try {
-        const matches = await searchOpenverse(query, licenses, fetchImpl);
-        if (matches.length) stock.push(...matches);
-      } catch {
-        /* try next source */
+  if (!options.skipStock) {
+    for (const query of queries) {
+      for (const licenses of ["cc0,pdm", "by"]) {
+        try {
+          const matches = await searchOpenverse(query, licenses, fetchImpl);
+          if (matches.length) stock.push(...matches);
+        } catch {
+          /* try next source */
+        }
       }
+      if (stock.length > variant) break;
     }
-    if (stock.length > variant) break;
   }
   if (stock.length) {
     const unique = [];

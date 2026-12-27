@@ -352,6 +352,7 @@ export default function AdminApp() {
   const [cardForm, setCardForm] = useState<CardForm | null>(null);
   const [cardError, setCardError] = useState("");
   const [busyIllustration, setBusyIllustration] = useState(false);
+  const [busyGenerate, setBusyGenerate] = useState(false);
   const [illustrationAttempt, setIllustrationAttempt] = useState(0);
   const [reelBusy, setReelBusy] = useState<string | null>(null);
   const [reelProgress, setReelProgress] = useState({ elapsed: 0, total: 0 });
@@ -459,7 +460,11 @@ export default function AdminApp() {
     setIllustrationAttempt(0);
   }, [cardForm?.id]);
 
-  async function resolveIllustration(form: CardForm, variant = 0): Promise<CardImage> {
+  async function resolveIllustration(
+    form: CardForm,
+    variant = 0,
+    mode: "auto" | "generate" = "auto",
+  ): Promise<CardImage> {
     if (serverEnabled()) {
       try {
         const result = await api.adminIllustration({
@@ -469,6 +474,7 @@ export default function AdminApp() {
           color: form.color,
           legend: form.legend,
           variant,
+          mode,
         });
         return result.image;
       } catch {
@@ -513,6 +519,23 @@ export default function AdminApp() {
       );
     } finally {
       setBusyIllustration(false);
+    }
+  }
+  async function generateIllustration() {
+    if (!cardForm) return;
+    setBusyGenerate(true);
+    setCardError("");
+    try {
+      const variant = illustrationAttempt;
+      setIllustrationAttempt(variant + 1);
+      const image = await resolveIllustration(cardForm, variant, "generate");
+      applyImageToForm(image);
+    } catch (error) {
+      setCardError(
+        error instanceof Error ? error.message : "Не удалось сгенерировать иллюстрацию",
+      );
+    } finally {
+      setBusyGenerate(false);
     }
   }
   async function saveCard(event: FormEvent) {
@@ -1048,13 +1071,21 @@ export default function AdminApp() {
                   <button
                     type="button"
                     className="admin-ghost"
-                    disabled={busyIllustration || !cardForm.title.trim()}
+                    disabled={busyIllustration || busyGenerate || !cardForm.title.trim()}
                     onClick={() => void pickIllustration()}
                   >
                     {busyIllustration ? "Подбираем…" : "Подобрать иллюстрацию"}
                   </button>
+                  <button
+                    type="button"
+                    className="admin-ghost"
+                    disabled={busyIllustration || busyGenerate || !cardForm.title.trim()}
+                    onClick={() => void generateIllustration()}
+                  >
+                    {busyGenerate ? "Генерируем…" : "Сгенерировать"}
+                  </button>
                   <span className="admin-muted">
-                    Сначала рекомендуемые источники (Openverse: CC0 / Public Domain / CC BY), затем DeepSeek SVG, иначе локальная оригинальная SVG.
+                    Подобрать — фото из Openverse (CC0 / Public Domain / CC BY), затем DeepSeek SVG или локальная SVG. Сгенерировать — сразу DeepSeek SVG (при ключе) или новая оригинальная SVG без стоковых фото.
                   </span>
                 </div>
                 {cardForm.imageUrl && (

@@ -51,9 +51,11 @@ const autoFetch = async (url) => {
   return new Response("not found", { status: 404 });
 };
 const sentMails = [];
+const illustrationQueries = [];
 const illustrationFetch = async (url) => {
   const target = String(url);
   if (target.includes("api.openverse.org")) {
+    illustrationQueries.push(new URL(target).searchParams.get("q") || "");
     if (illustrationMode === "none" || (illustrationMode === "by" && target.includes("cc0")))
       return Response.json({ results: [] });
     if (illustrationMode === "flowers") {
@@ -921,6 +923,30 @@ test("подбор иллюстрации: открытый источник, з
   });
   assert.match(first.data.image.url, /mug-1\.jpg/);
   assert.match(second.data.image.url, /mug-2\.jpg/);
+
+  illustrationMode = "flowers";
+  illustrationQueries.length = 0;
+  const eclipse = await api("/api/admin/illustration", {
+    method: "POST",
+    token: adminToken,
+    body: {
+      title: "Почему новолуние случается чаще солнечного затмения?",
+      category: "Удивительные факты",
+    },
+  });
+  assert.equal(eclipse.data.image.kind, "original");
+  assert.ok(illustrationQueries.some((query) => /eclipse/i.test(query)));
+
+  process.env.DEEPSEEK_API_KEY = "test-deepseek-key";
+  illustrationMode = "openverse";
+  const generated = await api("/api/admin/illustration", {
+    method: "POST",
+    token: adminToken,
+    body: { title: "Кружка", category: "Практические знания", mode: "generate" },
+  });
+  assert.equal(generated.status, 200);
+  assert.equal(generated.data.image.kind, "ai");
+  delete process.env.DEEPSEEK_API_KEY;
 });
 
 test("ошибки клиентов, push-подписка и мониторинг", async () => {

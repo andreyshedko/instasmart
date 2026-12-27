@@ -195,6 +195,7 @@ export const api = {
     color?: string;
     legend?: string;
     variant?: number;
+    mode?: "auto" | "generate";
   }) =>
     apiRequest<{ image: CardImage }>("/api/admin/illustration", {
       method: "POST",
