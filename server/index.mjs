@@ -189,18 +189,32 @@ export function createApp({ pool, vapid, githubFetch, illustrationFetch, mailer,
   }
 
   async function purgeForeignPendingCards() {
-    const rows = await pool.query(
-      "SELECT id, data FROM cards WHERE data->>'verificationStatus' = 'needs_review'",
-    );
+    const rows = await pool.query("SELECT id, data FROM cards");
     let removed = 0;
     for (const row of rows.rows) {
       const card = row.data;
-      if (looksRussian(String(card?.title ?? "") + " " + String(card?.content ?? ""))) continue;
+      const id = String(row.id ?? "");
+      const isAuto = id.startsWith("wiki-") || id.startsWith("ref-");
+      const truncated =
+        isAuto &&
+        (String(card?.title ?? "").endsWith("…") ||
+          String(card?.content ?? "").endsWith("…") ||
+          String(card?.detail ?? "").endsWith("…"));
+      const pendingForeign =
+        card?.verificationStatus === "needs_review" &&
+        !looksRussian(String(card?.title ?? "") + " " + String(card?.content ?? ""));
+      if (!truncated && !pendingForeign) continue;
       await pool.query("DELETE FROM cards WHERE id = $1", [row.id]);
-      await pool.query(
-        "INSERT INTO deleted_cards (id) VALUES ($1) ON CONFLICT (id) DO NOTHING",
-        [row.id],
-      );
+      if (truncated) {
+        // Обрезанные автогенерацией карточки не помечаем удалёнными — cron
+        // пересоздаст их с полным текстом.
+        await pool.query("DELETE FROM deleted_cards WHERE id = $1", [row.id]);
+      } else {
+        await pool.query(
+          "INSERT INTO deleted_cards (id) VALUES ($1) ON CONFLICT (id) DO NOTHING",
+          [row.id],
+        );
+      }
       removed++;
     }
     return removed;

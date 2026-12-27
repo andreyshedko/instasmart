@@ -25,18 +25,35 @@ function clean(value) {
     .trim();
 }
 
-function clip(value, maxChars) {
+function wordCount(value) {
+  return String(value).split(/\s+/).filter(Boolean).length;
+}
+
+/**
+ * Собирает текст только из целых предложений (без обрыва на полуслове и без «…»).
+ * Если первое предложение длиннее лимита — режет по границе придаточной части
+ * или по словам и ставит точку, чтобы карточка не выглядела недогруженной.
+ */
+function completeText(value, maxChars, maxWords) {
   const text = clean(value);
-  if (text.length <= maxChars) return text;
-  let cut = text.slice(0, maxChars - 1);
-  const sentence = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("! "), cut.lastIndexOf("? "));
-  if (sentence > maxChars * 0.55) cut = cut.slice(0, sentence + 1);
-  else {
-    const space = cut.lastIndexOf(" ");
-    if (space > 0) cut = cut.slice(0, space);
-    cut += "…";
+  if (!text) return "";
+  if (text.length <= maxChars && wordCount(text) <= maxWords) return text;
+  const sentences = text.split(/(?<=[.!?])\s+/).filter(Boolean);
+  let result = "";
+  for (const sentence of sentences) {
+    const candidate = result ? result + " " + sentence : sentence;
+    if (candidate.length <= maxChars && wordCount(candidate) <= maxWords) result = candidate;
+    else break;
   }
-  return cut.trim();
+  if (result) return result;
+  const first = sentences[0] || text;
+  if (first.length <= 650 && wordCount(first) <= 95) return first;
+  const words = first.split(/\s+/);
+  let cut = words.slice(0, Math.min(maxWords, 90)).join(" ");
+  if (cut.length > maxChars + 120) cut = cut.slice(0, maxChars + 120);
+  const clause = cut.match(/^(.+[.;:!?])(?:\s|$)/);
+  if (clause) return clause[1];
+  return cut.replace(/\s*[,;:\-—]?\s*[^,;:\-—]*$/, "").trimEnd() + ".";
 }
 
 function categoryFor(text) {
@@ -119,11 +136,14 @@ async function fetchPageExtract(title, fetchImpl) {
 }
 
 function buildCandidate({ hook, page, sourceName, type = "fact" }) {
-  const title = clip(hook, 118).replace(/[.!?]+$/, "");
-  const content = clip(page.extract, 290);
-  if (title.length < 12 || content.length < 40) return null;
+  let title = clean(hook).replace(/[.!?]+$/, "");
+  if (title.length < 12) title = clean(page.title).replace(/[.!?]+$/, "");
+  if (title.length > 180)
+    title = clean(page.title).replace(/[.!?]+$/, "") || completeText(hook, 160, 26).replace(/[.!?]+$/, "");
+  const content = completeText(page.extract, 520, 95);
+  if (title.length < 12 || content.length < 40 || content.endsWith("…")) return null;
   const category = categoryFor(`${title} ${content}`);
-  const detail = clip(page.extract, 900);
+  const detail = completeText(page.extract, 1500, 230) || content;
   const hash = createHash("sha1").update(page.title + "|" + title).digest("hex");
   return {
     id: "wiki-" + hash.slice(0, 10),
@@ -131,7 +151,7 @@ function buildCandidate({ hook, page, sourceName, type = "fact" }) {
     category,
     title,
     content,
-    detail: detail.length > content.length ? detail : detail + " " + clip(hook, 200),
+    detail: detail.length > content.length ? detail : detail + " " + completeText(hook, 300, 45),
     url: page.url,
     source: `${sourceName} (CC BY-SA) · ${page.title}`,
     color: COLORS[parseInt(hash.slice(0, 2), 16) % COLORS.length],

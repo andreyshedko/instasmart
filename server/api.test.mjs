@@ -626,6 +626,9 @@ test("автодобавление из Википедии отправляет 
     (item) => item.status === "pending",
   );
   assert.equal(pendingItems.length, 2);
+  for (const item of pendingItems) {
+    assert.ok(!String(item.title ?? "").endsWith("…"));
+  }
   const content = await api("/api/content");
   assert.ok(pendingItems.every((item) => !content.data.cards.some((card) => card.id === item.id)));
 

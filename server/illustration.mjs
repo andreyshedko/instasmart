@@ -254,6 +254,113 @@ async function fetchJson(fetchImpl, url, options, timeoutMs = 8000) {
   }
 }
 
+function stripHtml(value) {
+  return String(value ?? "")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function escapeRegex(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+async function searchWikipediaPhotos(query, fetchImpl, variant = 0) {
+  const words = normalize(query)
+    .split(/\s+/)
+    .filter((word) => word.length >= 3);
+  const offsets = [((variant * 4) % 24), 0];
+  const seen = new Set();
+  for (const offset of offsets) {
+    if (seen.has(offset)) continue;
+    seen.add(offset);
+    const params = new URLSearchParams({
+      action: "query",
+      format: "json",
+      generator: "search",
+      gsrsearch: query,
+      gsrlimit: "10",
+      gsroffset: String(offset),
+      prop: "pageimages|info",
+      piprop: "name|original",
+      inprop: "url",
+    });
+    let search;
+    try {
+      search = await fetchJson(
+        fetchImpl,
+        "https://en.wikipedia.org/w/api.php?" + params.toString(),
+        { headers: { Accept: "application/json", "User-Agent": "UmLentaBot/1.0 (https://umlenta.app)" } },
+        7000,
+      );
+    } catch {
+      continue;
+    }
+    const pages = Object.values(search?.query?.pages ?? {}).sort(
+      (a, b) => Number(a.index ?? 0) - Number(b.index ?? 0),
+    );
+    const candidates = pages.filter((page) => page?.pageimage).slice(0, 6);
+    const matching = candidates.filter((page) => {
+      if (!words.length) return true;
+      const hay = normalize(String(page.title ?? "") + " " + String(page.pageimage ?? ""));
+      return words.some((word) =>
+        new RegExp(`(^|[^a-z])${escapeRegex(word)}(s|es)?([^a-z]|$)`, "i").test(hay),
+      );
+    });
+    const ordered = matching.length ? matching : candidates;
+    for (const page of ordered) {
+      const fileTitle = "File:" + String(page.pageimage);
+      const params2 = new URLSearchParams({
+        action: "query",
+        format: "json",
+        titles: fileTitle,
+        prop: "imageinfo",
+        iiprop: "url|extmetadata|mime",
+        iiurlwidth: "1400",
+      });
+      try {
+        const data = await fetchJson(
+          fetchImpl,
+          "https://commons.wikimedia.org/w/api.php?" + params2.toString(),
+          { headers: { Accept: "application/json", "User-Agent": "UmLentaBot/1.0 (https://umlenta.app)" } },
+          7000,
+        );
+        const info = Object.values(data?.query?.pages ?? {})?.[0]?.imageinfo?.[0];
+        if (!info) continue;
+        if (!/^image\/(jpeg|png|webp)$/.test(String(info.mime ?? ""))) continue;
+        const url = info.thumburl || info.url;
+        if (typeof url !== "string" || !url.startsWith("https://")) continue;
+        const em = info.extmetadata ?? {};
+        const license = stripHtml(em.LicenseShortName?.value || em.UsageTerms?.value || "");
+        const licenseCode = String(em.License?.value ?? "");
+        const isFree = /cc0|public domain|pd|cc[- ]by/i.test(license || licenseCode);
+        const isRestricted = /\b(nc|nd|gfdl)\b|noncommercial|no derivative/i.test(
+          `${license} ${licenseCode} ${stripHtml(em.UsageTerms?.value ?? "")}`,
+        );
+        if (!isFree || isRestricted) continue;
+        const author = stripHtml(em.Artist?.value || em.Credit?.value || "Wikimedia Commons").slice(0, 160);
+        return {
+          url,
+          alt: stripHtml(page.title || page.pageimage).slice(0, 200),
+          author,
+          license: license || "CC BY",
+          sourceUrl:
+            "https://commons.wikimedia.org/wiki/File:" +
+            encodeURIComponent(String(page.pageimage).replaceAll(" ", "_")),
+          kind: "stock",
+        };
+      } catch {
+        /* try next page */
+      }
+    }
+  }
+  return null;
+}
+
 async function searchOpenverse(query, licenses, fetchImpl, page = 1) {
   const url =
     "https://api.openverse.org/v1/images/?q=" +
@@ -263,12 +370,10 @@ async function searchOpenverse(query, licenses, fetchImpl, page = 1) {
     "&page_size=20&page=" +
     String(Math.max(1, Math.round(page))) +
     "&mature=false";
-  const data = await fetchJson(
-    fetchImpl,
-    url,
-    { headers: { Accept: "application/json", "User-Agent": "umlenta/1.0" } },
-    7000,
-  );
+  const headers = { Accept: "application/json", "User-Agent": "umlenta/1.0" };
+  if (process.env.OPENVERSE_ACCESS_TOKEN)
+    headers.Authorization = "Bearer " + process.env.OPENVERSE_ACCESS_TOKEN;
+  const data = await fetchJson(fetchImpl, url, { headers }, 7000);
   const results = Array.isArray(data?.results) ? data.results : [];
   const allowed = new Set(licenses.split(","));
   const matches = [];
@@ -376,6 +481,16 @@ export async function findIllustration(card, options = {}) {
         } catch {
           /* try next source */
         }
+      }
+    }
+    // Если Openverse недоступен/не нашёл подходящих фото — берём свободное
+    // фото из Викисклада (по статье Википедии), тоже без генерации.
+    for (const query of queries) {
+      try {
+        const wiki = await searchWikipediaPhotos(query, fetchImpl, variant);
+        if (wiki) return wiki;
+      } catch {
+        /* try next source */
       }
     }
   }

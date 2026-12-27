@@ -32,6 +32,21 @@ function clip(value, maxChars) {
   return (space > maxChars * 0.55 ? cut.slice(0, space) : cut).trimEnd() + "…";
 }
 
+function completeSentenceText(value, maxChars) {
+  const text = cleanText(value);
+  if (!text) return "";
+  if (text.length <= maxChars) return text;
+  const sentences = text.split(/(?<=[.!?])\s+/).filter(Boolean);
+  let result = "";
+  for (const sentence of sentences) {
+    const candidate = result ? result + " " + sentence : sentence;
+    if (candidate.length <= maxChars) result = candidate;
+    else break;
+  }
+  if (result) return result;
+  return sentences[0] && sentences[0].length <= 600 ? sentences[0] : clip(sentences[0] || text, maxChars);
+}
+
 function normalize(value) {
   return String(value ?? "")
     .toLowerCase()
@@ -77,10 +92,10 @@ function extractPage(html, fallbackTitle) {
     paragraphs.length > 0
       ? paragraphs.slice(0, 2).join(" ")
       : description || paragraphs.join(" ");
-  const content = clip(bodyText || description, 290);
+  const content = completeSentenceText(bodyText || description, 420);
   const detailBase = paragraphs.length > 0 ? paragraphs.slice(0, 4).join(" ") : description || bodyText;
-  const detail = clip(detailBase || content, 900);
-  return { title, content, detail: detail.length > content.length ? detail : clip(content + " " + description, 900) };
+  const detail = completeSentenceText(detailBase || content, 900);
+  return { title, content, detail: detail.length > content.length ? detail : completeSentenceText(content + " " + description, 900) };
 }
 
 function tagsFor(category, title) {
@@ -187,13 +202,13 @@ export async function generateReferenceCards({
         const page = extractPage(html, source.name);
         if (page.title.length < 12 || page.content.length < 60)
           throw Error("Слишком мало текста для карточки");
-        const titleRu = await ensureRussian(clip(page.title, 118), { fetchImpl });
+        const titleRu = await ensureRussian(page.title, { fetchImpl });
         if (!titleRu) throw Error("Не удалось перевести заголовок на русский");
-        const contentRu = await ensureRussian(clip(page.content, 290), { fetchImpl });
+        const contentRu = await ensureRussian(page.content, { fetchImpl });
         if (!contentRu || contentRu.length < 40)
           throw Error("Не удалось перевести текст на русский");
-        const title = clip(titleRu, 118).replace(/[.!?]+$/, "");
-        const content = clip(contentRu, 290);
+        const title = cleanText(titleRu).slice(0, 140).replace(/[.!?]+$/, "");
+        const content = cleanText(contentRu).slice(0, 460);
         const hash = createHash("sha1")
           .update(source.url + "|" + page.title)
           .digest("hex");
