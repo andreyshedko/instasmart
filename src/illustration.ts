@@ -25,8 +25,8 @@ export function localIllustration(card: {
   category: string;
   color?: string;
   legend?: string;
-}): CardImage {
-  const seed = hashString((card.id ?? "") + card.category + card.title);
+}, variant = 0): CardImage {
+  const seed = (hashString((card.id ?? "") + card.category + card.title) + (Number(variant) || 0) * 2654435761) >>> 0;
   const colorIndex = ["peach", "blue", "green", "rose", "sand", "lavender"].indexOf(
     card.color ?? "",
   );

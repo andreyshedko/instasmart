@@ -72,6 +72,32 @@ const illustrationFetch = async (url) => {
         ],
       });
     }
+    if (illustrationMode === "multi") {
+      return Response.json({
+        results: [
+          {
+            url: "https://images.example.org/mug-1.jpg",
+            title: "Coffee Mug Cup One",
+            creator: "Test Photographer",
+            license: "cc0",
+            license_version: "1.0",
+            width: 1200,
+            height: 800,
+            foreign_landing_url: "https://example.org/mug-1",
+          },
+          {
+            url: "https://images.example.org/mug-2.jpg",
+            title: "Coffee Mug Cup Two",
+            creator: "Test Photographer",
+            license: "cc0",
+            license_version: "1.0",
+            width: 1200,
+            height: 800,
+            foreign_landing_url: "https://example.org/mug-2",
+          },
+        ],
+      });
+    }
     if (illustrationMode === "mug") {
       return Response.json({
         results: [
@@ -881,6 +907,20 @@ test("подбор иллюстрации: открытый источник, з
   assert.equal(relevant.status, 200);
   assert.equal(relevant.data.image.kind, "stock");
   assert.match(relevant.data.image.url, /mug\.jpg/);
+
+  illustrationMode = "multi";
+  const first = await api("/api/admin/illustration", {
+    method: "POST",
+    token: adminToken,
+    body: { title: "Сколько стоит кружка, которая уже ваша?", category: "Практические знания", variant: 0 },
+  });
+  const second = await api("/api/admin/illustration", {
+    method: "POST",
+    token: adminToken,
+    body: { title: "Сколько стоит кружка, которая уже ваша?", category: "Практические знания", variant: 1 },
+  });
+  assert.match(first.data.image.url, /mug-1\.jpg/);
+  assert.match(second.data.image.url, /mug-2\.jpg/);
 });
 
 test("ошибки клиентов, push-подписка и мониторинг", async () => {

@@ -351,6 +351,7 @@ export default function AdminApp() {
   const [cardForm, setCardForm] = useState<CardForm | null>(null);
   const [cardError, setCardError] = useState("");
   const [busyIllustration, setBusyIllustration] = useState(false);
+  const [illustrationAttempt, setIllustrationAttempt] = useState(0);
   const [reelBusy, setReelBusy] = useState<string | null>(null);
   const [reelProgress, setReelProgress] = useState({ elapsed: 0, total: 0 });
   const [sourceForm, setSourceForm] = useState<FeedSource | null>(null);
@@ -452,7 +453,11 @@ export default function AdminApp() {
   const enabledSources = sources.filter((source) => source.enabled).length;
   const sourceCategories = new Set(sources.map((source) => source.category)).size;
 
-  async function resolveIllustration(form: CardForm): Promise<CardImage> {
+  useEffect(() => {
+    setIllustrationAttempt(0);
+  }, [cardForm?.id]);
+
+  async function resolveIllustration(form: CardForm, variant = 0): Promise<CardImage> {
     if (serverEnabled()) {
       try {
         const result = await api.adminIllustration({
@@ -461,6 +466,7 @@ export default function AdminApp() {
           content: form.content,
           color: form.color,
           legend: form.legend,
+          variant,
         });
         return result.image;
       } catch {
@@ -473,7 +479,7 @@ export default function AdminApp() {
       category: form.category,
       color: form.color,
       legend: form.legend,
-    });
+    }, variant);
   }
   function applyImageToForm(image: CardImage) {
     setCardForm((form) =>
@@ -495,7 +501,9 @@ export default function AdminApp() {
     setBusyIllustration(true);
     setCardError("");
     try {
-      const image = await resolveIllustration(cardForm);
+      const variant = illustrationAttempt;
+      setIllustrationAttempt(variant + 1);
+      const image = await resolveIllustration(cardForm, variant);
       applyImageToForm(image);
     } catch (error) {
       setCardError(

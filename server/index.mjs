@@ -900,11 +900,13 @@ export function createApp({ pool, vapid, githubFetch, illustrationFetch, mailer,
         legend: String(body.legend ?? "").trim().slice(0, 200),
       };
       if (!card.title) return res.status(400).json({ error: "Нужен заголовок карточки" });
+      const variant = Math.min(50, Math.max(0, Math.round(Number(body.variant) || 0)));
       const image = await findIllustration(card, {
         fetchImpl: illustrationFetch,
         deepseekKey: process.env.DEEPSEEK_API_KEY,
         deepseekModel: process.env.DEEPSEEK_MODEL,
         deepseekUrl: process.env.DEEPSEEK_API_URL,
+        variant,
       });
       res.json({ image });
     } catch (error) {

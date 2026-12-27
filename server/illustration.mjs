@@ -178,8 +178,8 @@ function dataUrl(svg) {
   return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
 }
 
-export function generateLocalSvg(card) {
-  const seed = hashString((card.id ?? "") + (card.category ?? "") + (card.title ?? ""));
+export function generateLocalSvg(card, variant = 0) {
+  const seed = (hashString((card.id ?? "") + (card.category ?? "") + (card.title ?? "")) + (Number(variant) || 0) * 2654435761) >>> 0;
   const index = colorIndexes[card.color] ?? seed % palettes.length;
   const [light, dark, ink] = palettes[index];
   const cx = 150 + (seed % 180);
@@ -261,6 +261,7 @@ async function searchOpenverse(query, licenses, fetchImpl) {
   );
   const results = Array.isArray(data?.results) ? data.results : [];
   const allowed = new Set(licenses.split(","));
+  const matches = [];
   for (const item of results) {
     if (typeof item?.url !== "string" || !item.url.startsWith("https://")) continue;
     if (!allowed.has(String(item.license))) continue;
@@ -273,16 +274,16 @@ async function searchOpenverse(query, licenses, fetchImpl) {
         : item.license === "pdm"
           ? "Public Domain Mark"
           : "CC BY " + (item.license_version || "");
-    return {
+    matches.push({
       url: item.url,
       alt: String(item.title || "Иллюстрация").slice(0, 200),
       author: String(item.creator || "Неизвестный автор").slice(0, 160),
       license: licenseLabel.trim(),
       sourceUrl: String(item.foreign_landing_url || item.detail_url || "https://openverse.org/"),
       kind: "stock",
-    };
+    });
   }
-  return null;
+  return matches;
 }
 
 async function generateWithDeepSeek(card, options) {
@@ -299,6 +300,7 @@ async function generateWithDeepSeek(card, options) {
     "Текст: " + String(card.content ?? "").slice(0, 600),
     "Легенда: " + (card.legend ?? ""),
     "Цветовая основа: " + (card.color ?? "peach"),
+    ...(options.variant ? ["Вариант композиции №" + (Number(options.variant) + 1) + ": предложи другой ракурс и другую композицию."] : []),
   ].join("\n");
   const data = await fetchJson(
     options.fetchImpl,
@@ -339,19 +341,33 @@ async function generateWithDeepSeek(card, options) {
 
 export async function findIllustration(card, options = {}) {
   const fetchImpl = options.fetchImpl ?? globalThis.fetch;
+  const variant = Math.max(0, Number(options.variant) || 0);
   const queries = searchQueries(card);
   // 1. Recommended free sources first: CC0/Public Domain, затем CC BY с атрибуцией.
   // Ищем по конкретным визуальным словам из заголовка/тегов, а не только по категории;
   // результаты без совпадения с запросом отбрасываются, чтобы не подставлять случайные фото.
+  // Повторное нажатие «Подобрать иллюстрацию» (variant) выдаёт следующий подходящий вариант.
+  const stock = [];
   for (const query of queries) {
     for (const licenses of ["cc0,pdm", "by"]) {
       try {
-        const found = await searchOpenverse(query, licenses, fetchImpl);
-        if (found) return found;
+        const matches = await searchOpenverse(query, licenses, fetchImpl);
+        if (matches.length) stock.push(...matches);
       } catch {
         /* try next source */
       }
     }
+    if (stock.length > variant) break;
+  }
+  if (stock.length) {
+    const unique = [];
+    const seen = new Set();
+    for (const item of stock) {
+      if (seen.has(item.url)) continue;
+      seen.add(item.url);
+      unique.push(item);
+    }
+    return unique[variant % unique.length];
   }
   // 2. Fallback: DeepSeek generates an original SVG if an API key is configured.
   try {
@@ -360,13 +376,14 @@ export async function findIllustration(card, options = {}) {
       deepseekKey: options.deepseekKey,
       deepseekModel: options.deepseekModel,
       deepseekUrl: options.deepseekUrl,
+      variant,
     });
     if (generated) return generated;
   } catch {
     /* fall through to built-in editorial illustration */
   }
   // 3. Local deterministic SVG so the card always has an illustration.
-  const svg = generateLocalSvg(card);
+  const svg = generateLocalSvg(card, variant);
   return {
     url: dataUrl(svg),
     alt: `Оригинальная иллюстрация к карточке «${card.title ?? ""}»`,
