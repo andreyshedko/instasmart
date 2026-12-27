@@ -6,6 +6,7 @@ import { assetUrl } from "./native";
 import { downloadBlob, generateReel } from "./reelCanvas";
 import { api, getToken, githubStartUrl, setToken, serverEnabled, type ApiUser } from "./api";
 import { currentUser, notifyAuthChange, onAuthChange } from "./cloudSync";
+import { refreshServerContent } from "./serverContent";
 import {
   LogIn,
   ArrowLeft,
@@ -410,6 +411,7 @@ export default function AdminApp() {
       if (cancelled) return;
       setAdminUser(next && next.role === "admin" ? next : null);
       setCheckingAdmin(false);
+      if (next && next.role === "admin") void refreshServerContent();
     };
     void check();
     const off = onAuthChange(() => void check());

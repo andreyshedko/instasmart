@@ -413,10 +413,38 @@ export function ReadingDeck({
       timer = setTimeout(settle, 120);
     };
     const enableSnap = () => { list.dataset.scrolling = "true"; };
-    const onStart = () => { touching = true; enableSnap(); };
+    let touchStartY = 0;
+    let touchStartX = 0;
+    let touchActive = false;
+    const onStart = (event: TouchEvent) => {
+      touching = true;
+      enableSnap();
+      const touch = event.touches[0];
+      if (touch) {
+        touchStartY = touch.clientY;
+        touchStartX = touch.clientX;
+        touchActive = true;
+      }
+    };
+    const onEnd = (event: TouchEvent) => {
+      touching = false;
+      if (touchActive) {
+        touchActive = false;
+        const touch = event.changedTouches[0];
+        if (touch) {
+          const dy = touchStartY - touch.clientY;
+          const dx = Math.abs(touch.clientX - touchStartX);
+          // Явно перелистываем по свайпу, не полагаясь только на нативный scroll-snap:
+          // так свайп срабатывает одинаково в Safari, Chrome и WebView.
+          if (Math.abs(dy) > Math.max(48, list.clientHeight * 0.16) && Math.abs(dy) > dx * 1.15) {
+            turn(dy > 0 ? 1 : -1);
+          }
+        }
+      }
+      onScroll();
+    };
     list.addEventListener("wheel", enableSnap, {passive:true});
     list.addEventListener("keydown", enableSnap);
-    const onEnd = () => { touching = false; onScroll(); };
     list.addEventListener("scrollend", settle);
     list.addEventListener("scroll", onScroll, {passive:true});
     list.addEventListener("touchstart", onStart, {passive:true});

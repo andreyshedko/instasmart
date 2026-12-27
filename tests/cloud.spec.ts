@@ -14,8 +14,8 @@ async function json(route: Route, body: unknown, status = 200) {
 }
 
 async function mockPublicApi(page: Page) {
-  await page.route("**/api/content", (route) => json(route, { cards: [], count: 0, version: 1 }));
-  await page.route("**/api/feed-sources", (route) => json(route, []));
+  await page.route("**/api/content**", (route) => json(route, { cards: [], count: 0, version: 1 }));
+  await page.route("**/api/feed-sources**", (route) => json(route, []));
 }
 
 test("аккаунт: вход, синхронизация профиля и выход", async ({ page }) => {
@@ -28,11 +28,11 @@ test("аккаунт: вход, синхронизация профиля и в�
       user: { id: "1", email: "user@example.com", role: "user" },
     });
   });
-  await page.route("**/api/auth/me", (route) =>
+  await page.route("**/api/auth/me**", (route) =>
     json(route, { user: { id: "1", email: "user@example.com", role: "user" } }),
   );
   await page.route("**/api/auth/logout", (route) => json(route, { ok: true }));
-  await page.route("**/api/profile", async (route) => {
+  await page.route("**/api/profile**", async (route) => {
     if (route.request().method() === "PUT") {
       pushed = route.request().postDataJSON();
       await json(route, { revision: 1, updatedAt: new Date().toISOString() });
@@ -58,7 +58,7 @@ test("аккаунт: вход, синхронизация профиля и в�
 test("ошибки клиента отправляются на сервер мониторинга", async ({ page }) => {
   await mockPublicApi(page);
   let reported: { message?: string } | null = null;
-  await page.route("**/api/errors", async (route) => {
+  await page.route("**/api/errors**", async (route) => {
     reported = route.request().postDataJSON();
     await json(route, { ok: true, id: "1" }, 201);
   });
@@ -82,10 +82,10 @@ test("админка: серверная вкладка показывает с�
     localStorage.setItem("curious.sessionToken", "admin-token");
   });
   await mockPublicApi(page);
-  await page.route("**/api/auth/me", (route) =>
+  await page.route("**/api/auth/me**", (route) =>
     json(route, { user: { id: "2", email: "admin@example.com", role: "admin" } }),
   );
-  await page.route("**/api/admin/stats", (route) =>
+  await page.route("**/api/admin/stats**", (route) =>
     json(route, {
       users: 3,
       pushSubscriptions: 2,
@@ -95,7 +95,7 @@ test("админка: серверная вкладка показывает с�
       publishedCards: 132,
     }),
   );
-  await page.route("**/api/admin/errors", (route) =>
+  await page.route("**/api/admin/errors**", (route) =>
     json(route, [
       {
         id: "1",
@@ -107,7 +107,7 @@ test("админка: серверная вкладка показывает с�
       },
     ]),
   );
-  await page.route("**/api/admin/cards", (route) => json(route, []));
+  await page.route("**/api/admin/cards**", (route) => json(route, []));
   await page.route("**/api/admin/push/test", (route) =>
     json(route, { sent: 1, failed: 0, total: 2 }),
   );
@@ -135,13 +135,13 @@ test("серверная админка: вход через GitHub и токе�
     (window as unknown as { __CURIOUS_API__?: boolean }).__CURIOUS_API__ = true;
   });
   await mockPublicApi(page);
-  await page.route("**/api/auth/github/status", (route) =>
+  await page.route("**/api/auth/github/status**", (route) =>
     json(route, {
       enabled: true,
       callbackUrl: "https://instasmart.vercel.app/api/auth/github/callback",
     }),
   );
-  await page.route("**/api/auth/me", (route) => {
+  await page.route("**/api/auth/me**", (route) => {
     const auth = route.request().headers().authorization ?? "";
     if (auth === "Bearer github-session-token")
       return json(route, {

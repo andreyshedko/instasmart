@@ -68,10 +68,16 @@ export async function apiRequest<T>(
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
   const token = options.auth === false ? null : getToken();
   if (token) headers.Authorization = "Bearer " + token;
+  const method = options.method ?? "GET";
+  // Уникальный параметр для GET обходит старый кэш service worker'а с /api.
+  const requestPath =
+    method === "GET"
+      ? path + (path.includes("?") ? "&" : "?") + "_t=" + Date.now()
+      : path;
   let response: Response;
   try {
-    response = await fetch(API_BASE + path, {
-      method: options.method ?? "GET",
+    response = await fetch(API_BASE + requestPath, {
+      method,
       headers,
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
       signal: controller.signal,
