@@ -113,7 +113,7 @@ const visualTags = {
 };
 
 function searchQueries(card) {
-  const text = String(card.title ?? "");
+  const text = `${card.title ?? ""} ${card.content ?? ""}`;
   const queries = [];
   for (const [pattern, query] of titleRules) {
     if (pattern.test(text) && !queries.includes(query)) queries.push(query);
@@ -140,20 +140,22 @@ function resultMatchesQuery(item, query) {
     .split(/\s+/)
     .filter((word) => word.length >= 3);
   if (!words.length) return true;
+  const matches = (text) =>
+    words.some((word) => {
+      const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      return new RegExp(`(^|[^a-z])${escaped}(s|es)?([^a-z]|$)`, "i").test(text);
+    });
+  const title = normalize(item?.title ?? "");
+  // Требуем совпадение с названием фото (проверяем целые слова): так «sun»
+  // не совпадёт с «sunflower», а случайные теги Openverse не пропустят чужие фото.
+  if (matches(title)) return true;
+  if (title.trim()) return false;
   const tags = Array.isArray(item?.tags)
     ? item.tags
         .map((tag) => (typeof tag === "string" ? tag : tag?.name ?? ""))
         .join(" ")
     : "";
-  const haystack = normalize(
-    [item?.title, item?.description, item?.creator, tags].filter(Boolean).join(" "),
-  );
-  // Проверяем целые слова, чтобы запрос "sun" не совпадал с "sunflower",
-  // а "moon" — со случайным словом в имени автора.
-  return words.some((word) => {
-    const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    return new RegExp(`(^|[^a-z])${escaped}(s|es)?([^a-z]|$)`, "i").test(haystack);
-  });
+  return matches(normalize(tags));
 }
 
 const palettes = [
