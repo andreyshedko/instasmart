@@ -30,7 +30,7 @@ for(const url of urls){
   const relative=url==='/'?'index.html':(url.endsWith('/')?url.slice(1)+'index.html':url.slice(1))
   try{ fileHashes.push(createHash('sha256').update(await readFile('dist/'+relative)).digest('hex')) }catch{ /* dynamic route */ }
 }
-const version=createHash('sha256').update(JSON.stringify(urls)+template+fileHashes.join('')).digest('hex').slice(0,12)
+const version=createHash('sha256').update(JSON.stringify(urls)+template+fileHashes.join('')+'sw-no-api-cache-v1').digest('hex').slice(0,12)
 await writeFile('dist/sw.js',`
 const cacheName='curious-${version}';
 self.addEventListener('install', event=>{
@@ -43,6 +43,9 @@ self.addEventListener('fetch',event=>{
   const request=event.request
   const url=new URL(request.url)
   if(request.method!=='GET')return
+  // API-запросы всегда идут в сеть: их нельзя кэшировать (иначе админка и
+  // каталог видят устаревшие данные после модерации).
+  if(url.pathname.startsWith('/api/'))return
   if(url.origin!==location.origin){
     if(request.destination==='image'&&url.protocol==='https:'){
       event.respondWith((async()=>{

@@ -75,6 +75,7 @@ export async function apiRequest<T>(
       headers,
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
       signal: controller.signal,
+      cache: "no-store",
     });
   } catch {
     throw new ApiError("Сервер недоступен. Проверьте подключение.", 0);
