@@ -201,6 +201,7 @@ export const api = {
     apiRequest<{ image: CardImage }>("/api/admin/illustration", {
       method: "POST",
       body: card,
+      timeoutMs: 25_000,
     }),
   adminStats: () =>
     apiRequest<{

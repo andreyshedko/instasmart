@@ -337,13 +337,13 @@ async function fetchWikipediaSummaryPhoto(query, fetchImpl, excluded) {
     add(words.join(" "));
     for (const word of words) add(word);
   }
-  for (const title of titles.slice(0, 5)) {
+  for (const title of titles.slice(0, 3)) {
     try {
       const summary = await fetchJson(
         fetchImpl,
         "https://en.wikipedia.org/api/rest_v1/page/summary/" + encodeURIComponent(title),
         { headers: { Accept: "application/json", "User-Agent": "UmLentaBot/1.0 (https://umlenta.app)" } },
-        7000,
+        3500,
       );
       if (!summary || summary.type === "disambiguation") continue;
       const imageUrl = summary.originalimage?.source || summary.thumbnail?.source;
@@ -377,7 +377,7 @@ async function searchWikipediaPhotos(query, fetchImpl, variant = 0, excluded = n
   const words = normalize(query)
     .split(/\s+/)
     .filter((word) => word.length >= 3);
-  const offsets = [0, 10, 20, ((variant * 4) % 30)];
+  const offsets = [0, ((variant * 4 + 10) % 30)];
   const seenOffsets = new Set();
   for (const offset of offsets) {
     if (seenOffsets.has(offset)) continue;
@@ -399,7 +399,7 @@ async function searchWikipediaPhotos(query, fetchImpl, variant = 0, excluded = n
         fetchImpl,
         "https://en.wikipedia.org/w/api.php?" + params.toString(),
         { headers: { Accept: "application/json", "User-Agent": "UmLentaBot/1.0 (https://umlenta.app)" } },
-        7000,
+        3500,
       );
     } catch {
       continue;
@@ -407,7 +407,7 @@ async function searchWikipediaPhotos(query, fetchImpl, variant = 0, excluded = n
     const pages = Object.values(search?.query?.pages ?? {}).sort(
       (a, b) => Number(a.index ?? 0) - Number(b.index ?? 0),
     );
-    const candidates = pages.filter((page) => page?.pageimage).slice(0, 10);
+    const candidates = pages.filter((page) => page?.pageimage).slice(0, 6);
     const matching = candidates.filter((page) => {
       if (!words.length) return true;
       const hay = normalize(String(page.title ?? "") + " " + String(page.pageimage ?? ""));
@@ -429,7 +429,7 @@ async function searchWikipediaPhotos(query, fetchImpl, variant = 0, excluded = n
           fetchImpl,
           "https://commons.wikimedia.org/w/api.php?" + params2.toString(),
           { headers: { Accept: "application/json", "User-Agent": "UmLentaBot/1.0 (https://umlenta.app)" } },
-          7000,
+          3500,
         );
         const info = Object.values(data?.query?.pages ?? {})?.[0]?.imageinfo?.[0];
         if (!info) continue;
@@ -476,7 +476,7 @@ async function searchOpenverse(query, licenses, fetchImpl, page = 1) {
   const headers = { Accept: "application/json", "User-Agent": "umlenta/1.0" };
   if (process.env.OPENVERSE_ACCESS_TOKEN)
     headers.Authorization = "Bearer " + process.env.OPENVERSE_ACCESS_TOKEN;
-  const data = await fetchJson(fetchImpl, url, { headers }, 7000);
+  const data = await fetchJson(fetchImpl, url, { headers }, 3500);
   const results = Array.isArray(data?.results) ? data.results : [];
   const allowed = new Set(licenses.split(","));
   const matches = [];
@@ -557,8 +557,23 @@ async function generateWithDeepSeek(card, options) {
   };
 }
 
+function deadlineFetch(fetchImpl, timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  return (url, init = {}) => {
+    const remaining = deadline - Date.now();
+    if (remaining <= 300) return Promise.reject(Error("Время подбора истекло"));
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), remaining);
+    const signal = init.signal
+      ? AbortSignal.any([init.signal, controller.signal])
+      : controller.signal;
+    return fetchImpl(url, { ...init, signal }).finally(() => clearTimeout(timer));
+  };
+}
+
 export async function findIllustration(card, options = {}) {
   const fetchImpl = options.fetchImpl ?? globalThis.fetch;
+  const stockFetch = deadlineFetch(fetchImpl, 11_000);
   const variant = Math.max(0, Number(options.variant) || 0);
   const queries = searchQueries(card);
   const excluded = new Set(
@@ -576,9 +591,9 @@ export async function findIllustration(card, options = {}) {
       for (const licenses of ["cc0,pdm", "by"]) {
         try {
           const page = 1 + ((variant + seed) % 8);
-          let matches = await searchOpenverse(query, licenses, fetchImpl, page);
+          let matches = await searchOpenverse(query, licenses, stockFetch, page);
           if (!matches.length && page !== 1) {
-            matches = await searchOpenverse(query, licenses, fetchImpl, 1);
+            matches = await searchOpenverse(query, licenses, stockFetch, 1);
           }
           if (matches.length) {
             const available = matches.filter((item) => !excluded.has(item.url));
@@ -593,9 +608,9 @@ export async function findIllustration(card, options = {}) {
     // фото из Викисклада (по статье Википедии), тоже без генерации.
     for (const query of queries) {
       try {
-        const wiki = await searchWikipediaPhotos(query, fetchImpl, variant, excluded);
+        const wiki = await searchWikipediaPhotos(query, stockFetch, variant, excluded);
         if (wiki) return wiki;
-        const direct = await fetchWikipediaSummaryPhoto(query, fetchImpl, excluded);
+        const direct = await fetchWikipediaSummaryPhoto(query, stockFetch, excluded);
         if (direct) return direct;
       } catch {
         /* try next source */
