@@ -30,7 +30,7 @@ test("админка: карточку можно создать, отредак
   await form.getByLabel("Название источника").fill("Локальная редакция");
   await form.getByLabel("URL источника (https)").fill("https://example.org/admin");
   await form.getByLabel(/Теги/).fill("тест, админка");
-  await form.getByRole("button", { name: "Подобрать иллюстрацию" }).click();
+  await form.getByRole("button", { name: "Сгенерировать" }).click();
   await expect(form.locator(".admin-image-preview")).toBeVisible();
   await form.getByRole("button", { name: "Сохранить карточку" }).click();
   await expect(page.locator(".admin-toast")).toContainText("Карточка сохранена");
