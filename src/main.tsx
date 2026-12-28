@@ -1122,7 +1122,14 @@ const normalizedPath = location.pathname
 const isAdmin = !nativeApp && normalizedPath === "/admin";
 if (nativeApp && normalizedPath === "/admin")
   history.replaceState(null, "", "/");
-const legal = normalizedPath === "/privacy" ? "privacy" : normalizedPath === "/terms" ? "terms" : null;
+const legal =
+  normalizedPath === "/privacy"
+    ? "privacy"
+    : normalizedPath === "/terms"
+      ? "terms"
+      : normalizedPath === "/account-deletion" || normalizedPath === "/delete-account"
+        ? "deletion"
+        : null;
 const resetPassword = normalizedPath === "/reset-password";
 createRoot(document.getElementById("root")!).render(
   <ErrorBoundary>

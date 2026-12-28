@@ -58,6 +58,22 @@
       "destination": "/terms/index.html"
     },
     {
+      "source": "/account-deletion",
+      "destination": "/account-deletion/index.html"
+    },
+    {
+      "source": "/account-deletion/",
+      "destination": "/account-deletion/index.html"
+    },
+    {
+      "source": "/delete-account",
+      "destination": "/account-deletion/index.html"
+    },
+    {
+      "source": "/delete-account/",
+      "destination": "/account-deletion/index.html"
+    },
+    {
       "source": "/reset-password",
       "destination": "/reset-password/index.html"
     },
