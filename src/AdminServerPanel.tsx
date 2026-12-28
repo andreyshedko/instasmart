@@ -312,7 +312,15 @@ export function AdminServerPanel() {
               <article className="admin-error-row" key={row.raw.id}>
                 <strong>{row.raw.title}</strong>
                 <span>
-                  {row.raw.category} · {row.raw.type} · {row.raw.source}
+                  {row.raw.category} · {row.raw.type} · {row.raw.source} ·{" "}
+                  {row.raw.image?.url
+                    ? "иллюстрация: " +
+                      (row.raw.image.kind === "stock"
+                        ? "фото"
+                        : row.raw.image.kind === "ai"
+                          ? "AI"
+                          : "SVG")
+                    : "без иллюстрации"}
                   {row.raw.url ? (
                     <>
                       {" · "}

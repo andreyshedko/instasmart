@@ -275,6 +275,104 @@ function escapeRegex(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+async function commonsPhotoFromFile(fileTitle, pageTitle, fetchImpl, excluded) {
+  const params = new URLSearchParams({
+    action: "query",
+    format: "json",
+    titles: fileTitle.startsWith("File:") ? fileTitle : "File:" + fileTitle,
+    prop: "imageinfo",
+    iiprop: "url|extmetadata|mime",
+    iiurlwidth: "1400",
+  });
+  try {
+    const data = await fetchJson(
+      fetchImpl,
+      "https://commons.wikimedia.org/w/api.php?" + params.toString(),
+      { headers: { Accept: "application/json", "User-Agent": "UmLentaBot/1.0 (https://umlenta.app)" } },
+      7000,
+    );
+    const info = Object.values(data?.query?.pages ?? {})?.[0]?.imageinfo?.[0];
+    if (!info) return null;
+    if (!/^image\/(jpeg|png|webp)$/.test(String(info.mime ?? ""))) return null;
+    const url = info.thumburl || info.url;
+    if (typeof url !== "string" || !url.startsWith("https://")) return null;
+    if (excluded.has(url)) return null;
+    const em = info.extmetadata ?? {};
+    const license = stripHtml(em.LicenseShortName?.value || em.UsageTerms?.value || "");
+    const licenseCode = String(em.License?.value ?? "");
+    const isFree = /cc0|public domain|pd|cc[- ]by/i.test(license || licenseCode);
+    const isRestricted = /\b(nc|nd|gfdl)\b|noncommercial|no derivative/i.test(
+      `${license} ${licenseCode} ${stripHtml(em.UsageTerms?.value ?? "")}`,
+    );
+    if (!isFree || isRestricted) return null;
+    const author = stripHtml(em.Artist?.value || em.Credit?.value || "Wikimedia Commons").slice(0, 160);
+    return {
+      url,
+      alt: stripHtml(pageTitle || fileTitle).slice(0, 200),
+      author,
+      license: license || "CC BY",
+      sourceUrl:
+        "https://commons.wikimedia.org/wiki/File:" +
+        encodeURIComponent(String(fileTitle.replace(/^File:/, "")).replaceAll(" ", "_")),
+      kind: "stock",
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function fetchWikipediaSummaryPhoto(query, fetchImpl, excluded) {
+  const words = normalize(query)
+    .split(/\s+/)
+    .filter((word) => word.length >= 3);
+  const titles = [];
+  const add = (value) => {
+    const title = value
+      .split(/\s+/)
+      .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+      .join("_");
+    if (title && !titles.includes(title)) titles.push(title);
+  };
+  if (words.length) {
+    add(words.join(" "));
+    for (const word of words) add(word);
+  }
+  for (const title of titles.slice(0, 5)) {
+    try {
+      const summary = await fetchJson(
+        fetchImpl,
+        "https://en.wikipedia.org/api/rest_v1/page/summary/" + encodeURIComponent(title),
+        { headers: { Accept: "application/json", "User-Agent": "UmLentaBot/1.0 (https://umlenta.app)" } },
+        7000,
+      );
+      if (!summary || summary.type === "disambiguation") continue;
+      const imageUrl = summary.originalimage?.source || summary.thumbnail?.source;
+      if (typeof imageUrl !== "string") continue;
+      let fileName = "";
+      try {
+        fileName = decodeURIComponent(new URL(imageUrl).pathname.split("/").pop() || "");
+      } catch {
+        continue;
+      }
+      if (!fileName) continue;
+      const photo = await commonsPhotoFromFile(
+        "File:" + fileName,
+        cleanSummaryTitle(summary.title || title),
+        fetchImpl,
+        excluded,
+      );
+      if (photo) return photo;
+    } catch {
+      /* try next title */
+    }
+  }
+  return null;
+}
+
+function cleanSummaryTitle(value) {
+  return String(value ?? "").replaceAll("_", " ");
+}
+
 async function searchWikipediaPhotos(query, fetchImpl, variant = 0, excluded = new Set()) {
   const words = normalize(query)
     .split(/\s+/)
@@ -497,6 +595,8 @@ export async function findIllustration(card, options = {}) {
       try {
         const wiki = await searchWikipediaPhotos(query, fetchImpl, variant, excluded);
         if (wiki) return wiki;
+        const direct = await fetchWikipediaSummaryPhoto(query, fetchImpl, excluded);
+        if (direct) return direct;
       } catch {
         /* try next source */
       }

@@ -355,6 +355,7 @@ export default function AdminApp() {
   const [cardError, setCardError] = useState("");
   const [busyIllustration, setBusyIllustration] = useState(false);
   const [busyGenerate, setBusyGenerate] = useState(false);
+  const [illustrationError, setIllustrationError] = useState("");
   const [illustrationAttempt, setIllustrationAttempt] = useState(0);
   const [seenIllustrations, setSeenIllustrations] = useState<string[]>([]);
   const [reelBusy, setReelBusy] = useState<string | null>(null);
@@ -486,6 +487,7 @@ export default function AdminApp() {
   useEffect(() => {
     setIllustrationAttempt(0);
     setSeenIllustrations([]);
+    setIllustrationError("");
   }, [cardForm?.id]);
 
   async function resolveIllustration(
@@ -551,6 +553,7 @@ export default function AdminApp() {
     if (!cardForm) return;
     setBusyIllustration(true);
     setCardError("");
+    setIllustrationError("");
     try {
       const variant = illustrationAttempt;
       setIllustrationAttempt(variant + 1);
@@ -564,9 +567,10 @@ export default function AdminApp() {
       );
       applyImageToForm(image);
     } catch (error) {
-      setCardError(
-        error instanceof Error ? error.message : "Не удалось подобрать иллюстрацию",
-      );
+      const text =
+        error instanceof Error ? error.message : "Не удалось подобрать иллюстрацию";
+      setCardError(text);
+      setIllustrationError(text);
     } finally {
       setBusyIllustration(false);
     }
@@ -575,15 +579,17 @@ export default function AdminApp() {
     if (!cardForm) return;
     setBusyGenerate(true);
     setCardError("");
+    setIllustrationError("");
     try {
       const variant = illustrationAttempt;
       setIllustrationAttempt(variant + 1);
       const image = await resolveIllustration(cardForm, variant, "generate");
       applyImageToForm(image);
     } catch (error) {
-      setCardError(
-        error instanceof Error ? error.message : "Не удалось сгенерировать иллюстрацию",
-      );
+      const text =
+        error instanceof Error ? error.message : "Не удалось сгенерировать иллюстрацию";
+      setCardError(text);
+      setIllustrationError(text);
     } finally {
       setBusyGenerate(false);
     }
@@ -961,6 +967,7 @@ export default function AdminApp() {
         <section className="admin-panel">
           <div className="admin-stats">
             <div><strong>{publishedCount}</strong><span>опубликовано</span></div>
+            <div><strong>{rows.filter((row) => !row.deleted && row.raw.image?.url).length}</strong><span>с иллюстрациями</span></div>
             <div><strong>{draftCount}</strong><span>скрыто/черновики</span></div>
             <div><strong>{admin.cards.length}</strong><span>локальных правок</span></div>
             <div><strong>{feedCache.length}</strong><span>загружено из лент</span></div>
@@ -1139,9 +1146,14 @@ export default function AdminApp() {
                     {busyGenerate ? "Генерируем…" : "Сгенерировать"}
                   </button>
                   <span className="admin-muted">
-                    Подобрать — только фото из Openverse (CC0 / Public Domain / CC BY), без генерации. Сгенерировать — DeepSeek SVG (при ключе) или новая оригинальная SVG.
+                    Подобрать — только фото из Openverse / Викисклада (CC0 / Public Domain / CC BY), без генерации. Сгенерировать — DeepSeek SVG (при ключе) или новая оригинальная SVG.
                   </span>
                 </div>
+                {illustrationError && (
+                  <p className="admin-error" role="alert">
+                    {illustrationError}
+                  </p>
+                )}
                 {cardForm.imageUrl && (
                   <button
                     type="button"
