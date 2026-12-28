@@ -1265,6 +1265,20 @@ export default function AdminApp() {
                       {row.published ? statusLabels[row.raw.verificationStatus] : row.deleted ? "скрыта локально" : statusLabels[row.raw.verificationStatus]}
                     </span>
                     <span className="badge muted">{row.origin === "base" ? "из каталога" : row.origin === "admin" ? "локальная правка" : row.origin === "pending" ? "ждёт модерации" : "из ленты"}</span>
+                    <span
+                      className={
+                        "badge " + (row.raw.image?.url ? "ok" : "muted")
+                      }
+                    >
+                      {row.raw.image?.url
+                        ? "иллюстрация: " +
+                          (row.raw.image.kind === "stock"
+                            ? "фото"
+                            : row.raw.image.kind === "ai"
+                              ? "AI"
+                              : "SVG")
+                        : "без иллюстрации"}
+                    </span>
                   </div>
                   <h3>{row.raw.title || "(без заголовка)"}</h3>
                   <p className="admin-id">{row.raw.id}</p>
