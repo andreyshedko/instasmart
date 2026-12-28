@@ -10,17 +10,21 @@ import { refreshServerContent } from "./serverContent";
 import {
   LogIn,
   ArrowLeft,
+  Camera,
   CheckCircle2,
   Copy,
   Download,
   FileJson,
   Film,
+  Image as ImageIcon,
+  ImageOff,
   Link2,
   Pencil,
   Plus,
   RefreshCw,
   RotateCcw,
   Search,
+  Sparkles,
   Trash2,
   Upload,
   X,
@@ -1277,20 +1281,43 @@ export default function AdminApp() {
                       {row.published ? statusLabels[row.raw.verificationStatus] : row.deleted ? "скрыта локально" : statusLabels[row.raw.verificationStatus]}
                     </span>
                     <span className="badge muted">{row.origin === "base" ? "из каталога" : row.origin === "admin" ? "локальная правка" : row.origin === "pending" ? "ждёт модерации" : "из ленты"}</span>
-                    <span
-                      className={
-                        "badge " + (row.raw.image?.url ? "ok" : "muted")
-                      }
-                    >
-                      {row.raw.image?.url
-                        ? "иллюстрация: " +
-                          (row.raw.image.kind === "stock"
-                            ? "фото"
+                    {row.raw.image?.url ? (
+                      <span
+                        className="badge ok admin-illustration-icon"
+                        role="img"
+                        title={
+                          row.raw.image.kind === "stock"
+                            ? "Иллюстрация: фото"
                             : row.raw.image.kind === "ai"
-                              ? "AI"
-                              : "SVG")
-                        : "без иллюстрации"}
-                    </span>
+                              ? "Иллюстрация: AI"
+                              : "Иллюстрация: SVG"
+                        }
+                        aria-label={
+                          row.raw.image.kind === "stock"
+                            ? "Иллюстрация: фото"
+                            : row.raw.image.kind === "ai"
+                              ? "Иллюстрация: AI"
+                              : "Иллюстрация: SVG"
+                        }
+                      >
+                        {row.raw.image.kind === "stock" ? (
+                          <Camera size={14} aria-hidden="true" />
+                        ) : row.raw.image.kind === "ai" ? (
+                          <Sparkles size={14} aria-hidden="true" />
+                        ) : (
+                          <ImageIcon size={14} aria-hidden="true" />
+                        )}
+                      </span>
+                    ) : (
+                      <span
+                        className="badge muted admin-illustration-icon"
+                        role="img"
+                        title="Без иллюстрации"
+                        aria-label="Без иллюстрации"
+                      >
+                        <ImageOff size={14} aria-hidden="true" />
+                      </span>
+                    )}
                   </div>
                   <h3>{row.raw.title || "(без заголовка)"}</h3>
                   <p className="admin-id">{row.raw.id}</p>

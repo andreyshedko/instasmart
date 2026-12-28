@@ -161,3 +161,5 @@
   .admin-reel-video video { max-height: 55dvh; }
   .admin-preview-modal { padding: 14px; }
 }
+
+.admin-illustration-icon { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; padding: 3px 5px; }
