@@ -39,7 +39,7 @@ export async function userFromRequest(pool, request) {
   const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
   if (!token) return null;
   const result = await pool.query(
-    `SELECT u.id, u.email, u.role, s.token_hash
+    `SELECT u.id, u.email, u.role, u.oauth_provider, u.oauth_name, s.token_hash
      FROM sessions s JOIN users u ON u.id = s.user_id
      WHERE s.token_hash = $1 AND s.expires_at > now()`,
     [hashToken(token)],

@@ -40,7 +40,7 @@ import ResetPasswordPage from "./ResetPasswordPage";
 import { downloadCardImage } from "./cardImage";
 import { AccountPanel } from "./AccountPanel";
 import { APP_VERSION, RELEASE_NOTES } from "./version";
-import { startCloudAutoSync } from "./cloudSync";
+import { consumeOAuthCallback, startCloudAutoSync, syncProfileNow, takeOAuthSync } from "./cloudSync";
 import { refreshServerContent } from "./serverContent";
 import { initMonitoring, reportError } from "./monitoring";
 import "./style.css";
@@ -58,6 +58,7 @@ const nativeApp = isNativeApp();
 const AdminApp = nativeApp ? null : React.lazy(() => import("./admin"));
 applyLocalContent();
 startCloudAutoSync();
+consumeOAuthCallback();
 initMonitoring();
 
 function Highlight({ text, query }: { text: string; query: string }) {
@@ -104,6 +105,7 @@ function App() {
   };
   useEffect(() => {
     if (!s.ready) return;
+    if (takeOAuthSync()) void syncProfileNow().catch(() => {});
     void refreshServerContent();
     const id = location.pathname.split("/card/")[1]?.split("/")[0];
     if (id) {

@@ -13,6 +13,59 @@ const routineEvents = new Set([
 ]);
 const cardIds = new Set(cards.map((card) => card.id));
 
+const providerLabels: Record<string, string> = {
+  yandex: "Яндекс ID",
+  vk: "ВКонтакте",
+  google: "Google",
+};
+
+let oauthNotice = "";
+let oauthSyncPending = false;
+
+export function getOAuthNotice() {
+  return oauthNotice;
+}
+
+export function clearOAuthNotice() {
+  oauthNotice = "";
+}
+
+export function takeOAuthSync() {
+  const pending = oauthSyncPending;
+  oauthSyncPending = false;
+  return pending;
+}
+
+/** Забирает токен из адреса после возврата от соцсети и очищает URL. */
+export function consumeOAuthCallback() {
+  if (typeof window === "undefined") return;
+  const params = new URLSearchParams(location.search);
+  const result = params.get("oauth");
+  if (!result) return;
+  const provider = params.get("provider") || "";
+  const label = providerLabels[provider] || "соцсеть";
+  const hashMatch = /(?:^|[#&])token=([^&]+)/.exec(location.hash);
+  if (result === "success" && hashMatch) {
+    setToken(decodeURIComponent(hashMatch[1]));
+    oauthNotice = "Вы вошли через " + label + ".";
+    oauthSyncPending = true;
+  } else if (result === "admin") {
+    oauthNotice = "Аккаунт администратора входит только через GitHub.";
+  } else if (result === "unavailable") {
+    oauthNotice = "Вход через " + label + " пока не настроен.";
+  } else {
+    oauthNotice = "Не удалось войти через " + label + ". Попробуйте ещё раз.";
+  }
+  params.delete("oauth");
+  params.delete("provider");
+  history.replaceState(
+    null,
+    "",
+    location.pathname + (params.toString() ? "?" + params.toString() : ""),
+  );
+  notifyAuthChange();
+}
+
 export function notifyAuthChange() {
   if (typeof window !== "undefined") window.dispatchEvent(new Event(AUTH_EVENT));
 }

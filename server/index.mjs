@@ -23,6 +23,13 @@ import { ingestSources } from "./ingest.mjs";
 import { generateAutoCards } from "./autogen.mjs";
 import { generateReferenceCards } from "./reference.mjs";
 import { looksRussian } from "./translate.mjs";
+import {
+  SOCIAL_PROVIDERS,
+  exchangeSocialCode,
+  pkceChallenge,
+  socialAuthorizeUrl,
+  socialConfig,
+} from "./social.mjs";
 
 const rootDir = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
 const distDir = path.join(rootDir, "dist");
@@ -69,7 +76,7 @@ export async function ensureVapid(pool) {
   return { publicKey, privateKey, subject };
 }
 
-export function createApp({ pool, vapid, githubFetch, illustrationFetch, mailer, sourceFetch, autoFetch, imageProxyFetch }) {
+export function createApp({ pool, vapid, githubFetch, socialFetch, illustrationFetch, mailer, sourceFetch, autoFetch, imageProxyFetch }) {
   const app = express();
   async function sendAppHtml(res, file) {
     try {
@@ -132,6 +139,7 @@ export function createApp({ pool, vapid, githubFetch, illustrationFetch, mailer,
   const auth = requireAuth(pool);
   const admin = requireAuth(pool, "admin");
   const ghFetch = githubFetch ?? globalThis.fetch.bind(globalThis);
+  const socialReqFetch = socialFetch ?? globalThis.fetch.bind(globalThis);
   function appOrigin(req) {
     return (process.env.APP_URL || `${req.protocol}://${req.get("host")}`).replace(/\/$/, "");
   }
@@ -372,6 +380,150 @@ export function createApp({ pool, vapid, githubFetch, illustrationFetch, mailer,
       res.json(result.rows.map((row) => row.data).filter((source) => source.enabled !== false));
     } catch (error) {
       next(error);
+    }
+  });
+
+  app.get("/api/auth/social/providers", (req, res) => {
+    const origin = appOrigin(req);
+    const providers = [];
+    const callbackUrls = {};
+    for (const provider of SOCIAL_PROVIDERS) {
+      const cfg = socialConfig(provider.id, origin);
+      if (!cfg?.enabled) continue;
+      providers.push({ id: provider.id, label: provider.label });
+      callbackUrls[provider.id] = cfg.callbackUrl;
+    }
+    res.json({ providers, callbackUrls });
+  });
+
+  app.get("/api/auth/oauth/:provider/start", async (req, res, next) => {
+    try {
+      const providerId = String(req.params.provider ?? "").toLowerCase();
+      const cfg = socialConfig(providerId, appOrigin(req));
+      if (!cfg?.enabled)
+        return res.status(503).json({ error: "Вход через эту соцсеть не настроен" });
+      let redirect =
+        typeof req.query.redirect === "string" ? req.query.redirect : "/";
+      if (
+        !redirect.startsWith("/") ||
+        redirect.startsWith("//") ||
+        redirect.startsWith("/admin")
+      )
+        redirect = "/";
+      const state = createToken();
+      const codeVerifier = cfg.id === "vk" ? createToken() : null;
+      await pool.query(
+        "INSERT INTO oauth_states (state_hash, provider, redirect, code_verifier, expires_at) VALUES ($1, $2, $3, $4, now() + interval '10 minutes')",
+        [hashToken(state), cfg.id, redirect, codeVerifier],
+      );
+      const url = socialAuthorizeUrl(cfg, {
+        state,
+        redirectUri: cfg.callbackUrl,
+        codeChallenge: codeVerifier ? pkceChallenge(codeVerifier) : undefined,
+      });
+      res.redirect(url);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.get("/api/auth/oauth/:provider/callback", async (req, res) => {
+    const providerId = String(req.params.provider ?? "").toLowerCase();
+    const fail = (reason = "error") => {
+      const target = new URL("/", appOrigin(req));
+      target.searchParams.set("oauth", reason);
+      target.searchParams.set("provider", providerId);
+      res.redirect(target.pathname + target.search);
+    };
+    try {
+      const cfg = socialConfig(providerId, appOrigin(req));
+      if (!cfg?.enabled) return fail("unavailable");
+      const code = typeof req.query.code === "string" ? req.query.code : "";
+      const state = typeof req.query.state === "string" ? req.query.state : "";
+      if (!code || !state) return fail();
+      const stateResult = await pool.query(
+        "SELECT redirect, code_verifier FROM oauth_states WHERE state_hash = $1 AND provider = $2 AND expires_at > now()",
+        [hashToken(state), cfg.id],
+      );
+      if (!stateResult.rows.length) return fail();
+      const row = stateResult.rows[0];
+      await pool.query("DELETE FROM oauth_states WHERE state_hash = $1", [hashToken(state)]);
+      const profile = await exchangeSocialCode(cfg, {
+        code,
+        codeVerifier: row.code_verifier,
+        deviceId: typeof req.query.device_id === "string" ? req.query.device_id : "",
+        state,
+        redirectUri: cfg.callbackUrl,
+        fetchImpl: socialReqFetch,
+      });
+      let user = (
+        await pool.query(
+          "SELECT id, email, role FROM users WHERE oauth_provider = $1 AND oauth_subject = $2",
+          [cfg.id, profile.subject],
+        )
+      ).rows[0];
+      if (!user) {
+        if (profile.email) {
+          const byEmail = (
+            await pool.query("SELECT id, email, role FROM users WHERE email = $1", [
+              profile.email,
+            ])
+          ).rows[0];
+          if (byEmail) {
+            if (byEmail.role === "admin") return fail("admin");
+            await pool.query(
+              "UPDATE users SET oauth_provider = $1, oauth_subject = $2, oauth_name = $3, oauth_avatar = $4, email_verified = email_verified OR $5 WHERE id = $6",
+              [
+                cfg.id,
+                profile.subject,
+                profile.name,
+                profile.avatar,
+                profile.emailVerified,
+                byEmail.id,
+              ],
+            );
+            user = byEmail;
+          }
+        }
+        if (!user) {
+          const email =
+            profile.email || `${cfg.id}-${profile.subject}@users.umlenta.app`;
+          const created = await pool.query(
+            "INSERT INTO users (email, password_hash, oauth_provider, oauth_subject, oauth_name, oauth_avatar, email_verified) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id, email, role",
+            [
+              email,
+              hashPassword(createToken()),
+              cfg.id,
+              profile.subject,
+              profile.name,
+              profile.avatar,
+              profile.emailVerified || Boolean(profile.email),
+            ],
+          );
+          user = created.rows[0];
+        }
+      } else {
+        if (user.role === "admin") return fail("admin");
+        await pool.query(
+          "UPDATE users SET oauth_name = $1, oauth_avatar = $2 WHERE id = $3 AND (oauth_name IS DISTINCT FROM $1 OR oauth_avatar IS DISTINCT FROM $2)",
+          [profile.name, profile.avatar, user.id],
+        );
+      }
+      const session = await createSession(pool, user.id);
+      const redirectTo =
+        typeof row.redirect === "string" &&
+        row.redirect.startsWith("/") &&
+        !row.redirect.startsWith("//")
+          ? row.redirect
+          : "/";
+      const target = new URL(redirectTo, appOrigin(req));
+      target.searchParams.set("oauth", "success");
+      target.searchParams.set("provider", cfg.id);
+      target.hash = "token=" + encodeURIComponent(session);
+      res.redirect(target.pathname + target.search + target.hash);
+    } catch (error) {
+      console.error("OAuth вход через соцсеть:", error);
+      return fail();
     }
   });
 
@@ -653,7 +805,15 @@ export function createApp({ pool, vapid, githubFetch, illustrationFetch, mailer,
   });
 
   app.get("/api/auth/me", auth, (req, res) => {
-    res.json({ user: { id: String(req.user.id), email: req.user.email, role: req.user.role } });
+    res.json({
+      user: {
+        id: String(req.user.id),
+        email: req.user.email,
+        role: req.user.role,
+        ...(req.user.oauth_name ? { name: req.user.oauth_name } : {}),
+        ...(req.user.oauth_provider ? { provider: req.user.oauth_provider } : {}),
+      },
+    });
   });
 
   app.get("/api/profile", auth, async (req, res, next) => {

@@ -106,6 +106,23 @@ export interface ApiUser {
   id: string;
   email: string;
   role: "user" | "admin";
+  name?: string;
+  provider?: string;
+}
+
+export interface SocialProvider {
+  id: string;
+  label: string;
+}
+
+export function socialStartUrl(provider: string, redirect = "/") {
+  return (
+    API_BASE +
+    "/api/auth/oauth/" +
+    encodeURIComponent(provider) +
+    "/start?redirect=" +
+    encodeURIComponent(redirect)
+  );
 }
 
 export function githubStartUrl(redirect = "/admin") {
@@ -118,6 +135,11 @@ export function githubStartUrl(redirect = "/admin") {
 
 export const api = {
   health: () => apiRequest<{ ok: boolean }>("/api/health", { auth: false, timeoutMs: 3000 }),
+  socialProviders: () =>
+    apiRequest<{ providers: SocialProvider[]; callbackUrls?: Record<string, string> }>(
+      "/api/auth/social/providers",
+      { auth: false, timeoutMs: 5000 },
+    ),
   githubStatus: () =>
     apiRequest<{ enabled: boolean; callbackUrl?: string }>("/api/auth/github/status", {
       auth: false,

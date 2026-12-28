@@ -169,6 +169,51 @@ before(async () => {
   process.env.GITHUB_CLIENT_SECRET = "client-secret";
   process.env.ADMIN_GITHUB_LOGINS = "alloweduser";
   process.env.APP_URL = "http://admin.test";
+  process.env.YANDEX_CLIENT_ID = "ya-client";
+  process.env.YANDEX_CLIENT_SECRET = "ya-secret";
+  process.env.VK_CLIENT_ID = "vk-client";
+  process.env.VK_CLIENT_SECRET = "vk-secret";
+  process.env.GOOGLE_CLIENT_ID = "google-client";
+  process.env.GOOGLE_CLIENT_SECRET = "google-secret";
+  const socialFetch = async (url, options = {}) => {
+    const target = String(url);
+    if (target.includes("oauth2.googleapis.com/token"))
+      return Response.json({ access_token: "google-token" });
+    if (target.includes("openidconnect.googleapis.com/v1/userinfo"))
+      return Response.json({
+        sub: "google-123",
+        email: "social-google@example.com",
+        email_verified: true,
+        name: "Google User",
+        picture: "https://example.org/google.png",
+      });
+    if (target.includes("oauth.yandex.ru/token"))
+      return Response.json({ access_token: "yandex-token" });
+    if (target.includes("login.yandex.ru/info"))
+      return Response.json({
+        id: "yandex-456",
+        default_email: "social-yandex@example.com",
+        real_name: "Яндекс Пользователь",
+        is_avatar_empty: false,
+        default_avatar_id: "avatar-1",
+      });
+    if (target.includes("id.vk.ru/oauth2/auth")) {
+      const body = new URLSearchParams(String(options.body || ""));
+      if (!body.get("code_verifier")) throw new Error("VK без code_verifier");
+      return Response.json({ access_token: "vk-token", user_id: 789 });
+    }
+    if (target.includes("id.vk.ru/oauth2/user_info"))
+      return Response.json({
+        user: {
+          user_id: 789,
+          first_name: "Вк",
+          last_name: "Пользователь",
+          email: "social-vk@example.com",
+          avatar: "https://example.org/vk.png",
+        },
+      });
+    throw new Error("Неожиданный OAuth-запрос: " + target);
+  };
   const vapid = await ensureVapid(pool);
   await ensureUsedSources(pool);
   const githubFetch = async (url, options = {}) => {
@@ -194,6 +239,7 @@ before(async () => {
     pool,
     vapid,
     githubFetch,
+    socialFetch,
     illustrationFetch,
     sourceFetch,
     autoFetch,
@@ -1045,4 +1091,123 @@ test("ошибки клиентов, push-подписка и мониторин
   assert.equal(cron.data.total, 1);
   assert.equal(cron.data.sent, 0);
   delete process.env.CRON_SECRET;
+});
+
+
+test("вход через соцсети: Яндекс, VK ID и Google", async () => {
+  const providers = await api("/api/auth/social/providers");
+  assert.equal(providers.status, 200);
+  assert.deepEqual(
+    providers.data.providers.map((item) => item.id),
+    ["yandex", "vk", "google"],
+  );
+  assert.equal(
+    providers.data.callbackUrls.google,
+    "http://admin.test/api/auth/oauth/google/callback",
+  );
+
+  // Google: start, callback, профиль.
+  const googleStart = await fetch(
+    base + "/api/auth/oauth/google/start?redirect=/",
+    { redirect: "manual" },
+  );
+  assert.equal(googleStart.status, 302);
+  const googleUrl = new URL(googleStart.headers.get("location"));
+  assert.equal(googleUrl.origin, "https://accounts.google.com");
+  assert.equal(googleUrl.searchParams.get("client_id"), "google-client");
+  assert.equal(
+    googleUrl.searchParams.get("redirect_uri"),
+    "http://admin.test/api/auth/oauth/google/callback",
+  );
+  const googleCallback = await fetch(
+    base +
+      "/api/auth/oauth/google/callback?code=good&state=" +
+      googleUrl.searchParams.get("state"),
+    { redirect: "manual" },
+  );
+  assert.equal(googleCallback.status, 302);
+  const googleRedirect = googleCallback.headers.get("location");
+  assert.match(googleRedirect, /^\/\?oauth=success&provider=google#token=/);
+  const googleToken = decodeURIComponent(googleRedirect.split("token=")[1]);
+  const googleMe = await api("/api/auth/me", { token: googleToken });
+  assert.equal(googleMe.status, 200);
+  assert.equal(googleMe.data.user.email, "social-google@example.com");
+  assert.equal(googleMe.data.user.name, "Google User");
+  assert.equal(googleMe.data.user.provider, "google");
+
+  // Повторный вход через Google не создаёт дубликат.
+  const googleAgainStart = await fetch(
+    base + "/api/auth/oauth/google/start",
+    { redirect: "manual" },
+  );
+  const googleAgainCallback = await fetch(
+    base +
+      "/api/auth/oauth/google/callback?code=again&state=" +
+      new URL(googleAgainStart.headers.get("location")).searchParams.get("state"),
+    { redirect: "manual" },
+  );
+  const googleAgainToken = decodeURIComponent(
+    googleAgainCallback.headers.get("location").split("token=")[1],
+  );
+  const googleAgainMe = await api("/api/auth/me", { token: googleAgainToken });
+  assert.equal(googleAgainMe.data.user.id, googleMe.data.user.id);
+  const googleUsers = await pool.query(
+    "SELECT count(*)::int AS count FROM users WHERE email = 'social-google@example.com'",
+  );
+  assert.equal(googleUsers.rows[0].count, 1);
+
+  // VK ID: PKCE и device_id.
+  const vkStart = await fetch(base + "/api/auth/oauth/vk/start", {
+    redirect: "manual",
+  });
+  const vkUrl = new URL(vkStart.headers.get("location"));
+  assert.equal(vkUrl.origin, "https://id.vk.ru");
+  assert.equal(vkUrl.searchParams.get("code_challenge_method"), "S256");
+  assert.ok((vkUrl.searchParams.get("code_challenge") || "").length >= 40);
+  const vkCallback = await fetch(
+    base +
+      "/api/auth/oauth/vk/callback?code=vk-code&device_id=device-1&state=" +
+      vkUrl.searchParams.get("state"),
+    { redirect: "manual" },
+  );
+  assert.equal(vkCallback.status, 302);
+  const vkRedirect = vkCallback.headers.get("location");
+  assert.match(vkRedirect, /^\/\?oauth=success&provider=vk#token=/);
+  const vkToken = decodeURIComponent(vkRedirect.split("token=")[1]);
+  const vkMe = await api("/api/auth/me", { token: vkToken });
+  assert.equal(vkMe.status, 200);
+  assert.equal(vkMe.data.user.email, "social-vk@example.com");
+  assert.equal(vkMe.data.user.name, "Вк Пользователь");
+  assert.equal(vkMe.data.user.provider, "vk");
+
+  // Яндекс ID.
+  const yandexStart = await fetch(base + "/api/auth/oauth/yandex/start", {
+    redirect: "manual",
+  });
+  const yandexUrl = new URL(yandexStart.headers.get("location"));
+  assert.equal(yandexUrl.origin, "https://oauth.yandex.ru");
+  const yandexCallback = await fetch(
+    base +
+      "/api/auth/oauth/yandex/callback?code=ya-code&state=" +
+      yandexUrl.searchParams.get("state"),
+    { redirect: "manual" },
+  );
+  assert.equal(yandexCallback.status, 302);
+  const yandexRedirect = yandexCallback.headers.get("location");
+  assert.match(yandexRedirect, /^\/\?oauth=success&provider=yandex#token=/);
+  const yandexToken = decodeURIComponent(yandexRedirect.split("token=")[1]);
+  const yandexMe = await api("/api/auth/me", { token: yandexToken });
+  assert.equal(yandexMe.status, 200);
+  assert.equal(yandexMe.data.user.email, "social-yandex@example.com");
+  assert.equal(yandexMe.data.user.name, "Яндекс Пользователь");
+
+  // Ошибки: неизвестный state и ненастроенный провайдер.
+  const badCallback = await fetch(
+    base + "/api/auth/oauth/google/callback?code=good&state=invalid",
+    { redirect: "manual" },
+  );
+  assert.equal(badCallback.headers.get("location"), "/?oauth=error&provider=google");
+  const unknown = await api("/api/auth/oauth/unknown/start");
+  assert.equal(unknown.status, 503);
+  await pool.query("DELETE FROM oauth_states");
 });

@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { Bell, Cloud, Download, LogIn, LogOut, RefreshCw, Smartphone } from "lucide-react";
-import { api, type ApiUser } from "./api";
+import { api, serverEnabled, socialStartUrl, type ApiUser, type SocialProvider } from "./api";
 import {
+  clearOAuthNotice,
   currentUser,
+  getOAuthNotice,
   getSyncInfo,
   loginUser,
   logoutUser,
@@ -13,13 +15,15 @@ import {
 } from "./cloudSync";
 import { disablePush, enablePush, getPushStatus } from "./push";
 import { useInstallPrompt } from "./installPrompt";
+import { isNativeApp } from "./native";
 
 export function AccountPanel() {
   const [user, setUser] = useState<ApiUser | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState("");
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState(() => getOAuthNotice());
+  const [providers, setProviders] = useState<SocialProvider[]>([]);
   const [sync, setSync] = useState(getSyncInfo());
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [forgot, setForgot] = useState(false);
@@ -47,10 +51,21 @@ export function AccountPanel() {
     void getPushStatus().then((status) => {
       if (!cancelled) setPushStatus(status);
     });
+    if (serverEnabled()) {
+      void api
+        .socialProviders()
+        .then((result) => {
+          if (!cancelled) setProviders(result.providers ?? []);
+        })
+        .catch(() => {});
+    }
     const unsubscribe = onAuthChange(() => {
       setSync(getSyncInfo());
       void currentUser().then((next) => {
-        if (!cancelled) setUser(next);
+        if (!cancelled) {
+          setUser(next);
+          if (next && getOAuthNotice()) setMessage(getOAuthNotice());
+        }
       });
     });
     return () => {
@@ -60,6 +75,7 @@ export function AccountPanel() {
   }, []);
 
   async function submit(mode: "login" | "register") {
+    clearOAuthNotice();
     if (!email.trim() || password.length < 8) {
       setMessage("Введите email и пароль не короче 8 символов");
       return;
@@ -135,7 +151,8 @@ export function AccountPanel() {
       {user ? (
         <>
           <p className="account-status">
-            Вы вошли как <strong>{user.email}</strong>
+            Вы вошли как <strong>{user.name || user.email}</strong>
+            {user.name ? ` (${user.email})` : ""}
             {user.role === "admin" ? " (администратор)" : ""}.
           </p>
           <p className="account-status">
@@ -261,6 +278,22 @@ export function AccountPanel() {
               </p>
             )}
           </div>
+          {providers.length > 0 && !isNativeApp() && (
+            <div className="account-social">
+              <p className="account-status">Или войдите через соцсеть:</p>
+              <div className="account-actions">
+                {providers.map((provider) => (
+                  <a
+                    key={provider.id}
+                    className={"pill social-login social-" + provider.id}
+                    href={socialStartUrl(provider.id, "/")}
+                  >
+                    {provider.label}
+                  </a>
+                ))}
+              </div>
+            </div>
+          )}
         </>
       )}
 

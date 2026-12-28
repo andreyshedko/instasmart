@@ -39,14 +39,21 @@ export async function initDb(pool) {
       expires_at timestamptz NOT NULL,
       created_at timestamptz NOT NULL DEFAULT now()
     );
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS oauth_provider text;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS oauth_subject text;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS oauth_name text;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS oauth_avatar text;
     CREATE UNIQUE INDEX IF NOT EXISTS users_github_id_idx ON users (github_id) WHERE github_id IS NOT NULL;
+    CREATE UNIQUE INDEX IF NOT EXISTS users_oauth_idx ON users (oauth_provider, oauth_subject) WHERE oauth_provider IS NOT NULL AND oauth_subject IS NOT NULL;
     CREATE TABLE IF NOT EXISTS oauth_states (
       state_hash text PRIMARY KEY,
       provider text NOT NULL,
       redirect text NOT NULL,
+      code_verifier text,
       expires_at timestamptz NOT NULL,
       created_at timestamptz NOT NULL DEFAULT now()
     );
+    ALTER TABLE oauth_states ADD COLUMN IF NOT EXISTS code_verifier text;
     CREATE TABLE IF NOT EXISTS sessions (
       token_hash text PRIMARY KEY,
       user_id bigint NOT NULL REFERENCES users(id) ON DELETE CASCADE,
