@@ -135,27 +135,31 @@ function normalize(value) {
   return String(value ?? "").toLowerCase().replaceAll("ё", "е");
 }
 
-function resultMatchesQuery(item, query) {
+function matchesQueryText(text, query) {
   const words = normalize(query)
     .split(/\s+/)
     .filter((word) => word.length >= 3);
   if (!words.length) return true;
-  const matches = (text) =>
-    words.some((word) => {
-      const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      return new RegExp(`(^|[^a-z])${escaped}(s|es)?([^a-z]|$)`, "i").test(text);
-    });
+  const matched = words.filter((word) => {
+    const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`(^|[^a-z])${escaped}(s|es)?([^a-z]|$)`, "i").test(text);
+  });
+  if (!matched.length) return false;
+  // Синоним из второго слова (например, "cup" в "Stanley Cup") не должен
+  // проходить вместо основного понятия "mug"; длинные совпадения ("nebula") — можно.
+  return matched.includes(words[0]) || matched.some((word) => word.length >= 5);
+}
+
+function resultMatchesQuery(item, query) {
   const title = normalize(item?.title ?? "");
-  // Требуем совпадение с названием фото (проверяем целые слова): так «sun»
-  // не совпадёт с «sunflower», а случайные теги Openverse не пропустят чужие фото.
-  if (matches(title)) return true;
+  if (matchesQueryText(title, query)) return true;
   if (title.trim()) return false;
   const tags = Array.isArray(item?.tags)
     ? item.tags
         .map((tag) => (typeof tag === "string" ? tag : tag?.name ?? ""))
         .join(" ")
     : "";
-  return matches(normalize(tags));
+  return matchesQueryText(normalize(tags), query);
 }
 
 const palettes = [
@@ -271,15 +275,15 @@ function escapeRegex(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-async function searchWikipediaPhotos(query, fetchImpl, variant = 0) {
+async function searchWikipediaPhotos(query, fetchImpl, variant = 0, excluded = new Set()) {
   const words = normalize(query)
     .split(/\s+/)
     .filter((word) => word.length >= 3);
-  const offsets = [((variant * 4) % 24), 0];
-  const seen = new Set();
+  const offsets = [0, 10, 20, ((variant * 4) % 30)];
+  const seenOffsets = new Set();
   for (const offset of offsets) {
-    if (seen.has(offset)) continue;
-    seen.add(offset);
+    if (seenOffsets.has(offset)) continue;
+    seenOffsets.add(offset);
     const params = new URLSearchParams({
       action: "query",
       format: "json",
@@ -305,15 +309,13 @@ async function searchWikipediaPhotos(query, fetchImpl, variant = 0) {
     const pages = Object.values(search?.query?.pages ?? {}).sort(
       (a, b) => Number(a.index ?? 0) - Number(b.index ?? 0),
     );
-    const candidates = pages.filter((page) => page?.pageimage).slice(0, 6);
+    const candidates = pages.filter((page) => page?.pageimage).slice(0, 10);
     const matching = candidates.filter((page) => {
       if (!words.length) return true;
       const hay = normalize(String(page.title ?? "") + " " + String(page.pageimage ?? ""));
-      return words.some((word) =>
-        new RegExp(`(^|[^a-z])${escapeRegex(word)}(s|es)?([^a-z]|$)`, "i").test(hay),
-      );
+      return matchesQueryText(hay, query);
     });
-    const ordered = matching.length ? matching : candidates;
+    const ordered = matching;
     for (const page of ordered) {
       const fileTitle = "File:" + String(page.pageimage);
       const params2 = new URLSearchParams({
@@ -336,6 +338,7 @@ async function searchWikipediaPhotos(query, fetchImpl, variant = 0) {
         if (!/^image\/(jpeg|png|webp)$/.test(String(info.mime ?? ""))) continue;
         const url = info.thumburl || info.url;
         if (typeof url !== "string" || !url.startsWith("https://")) continue;
+        if (excluded.has(url)) continue;
         const em = info.extmetadata ?? {};
         const license = stripHtml(em.LicenseShortName?.value || em.UsageTerms?.value || "");
         const licenseCode = String(em.License?.value ?? "");
@@ -460,6 +463,9 @@ export async function findIllustration(card, options = {}) {
   const fetchImpl = options.fetchImpl ?? globalThis.fetch;
   const variant = Math.max(0, Number(options.variant) || 0);
   const queries = searchQueries(card);
+  const excluded = new Set(
+    Array.isArray(options.excludeUrls) ? options.excludeUrls.filter((u) => typeof u === "string") : [],
+  );
   // 1. Recommended free sources first: CC0/Public Domain, затем CC BY с атрибуцией.
   // Ищем по конкретным визуальным словам из заголовка/тегов, а не только по категории;
   // результаты без совпадения с запросом отбрасываются, чтобы не подставлять случайные фото.
@@ -477,8 +483,8 @@ export async function findIllustration(card, options = {}) {
             matches = await searchOpenverse(query, licenses, fetchImpl, 1);
           }
           if (matches.length) {
-            const item = matches[variant % matches.length];
-            if (item) return item;
+            const available = matches.filter((item) => !excluded.has(item.url));
+            if (available.length) return available[0];
           }
         } catch {
           /* try next source */
@@ -489,7 +495,7 @@ export async function findIllustration(card, options = {}) {
     // фото из Викисклада (по статье Википедии), тоже без генерации.
     for (const query of queries) {
       try {
-        const wiki = await searchWikipediaPhotos(query, fetchImpl, variant);
+        const wiki = await searchWikipediaPhotos(query, fetchImpl, variant, excluded);
         if (wiki) return wiki;
       } catch {
         /* try next source */

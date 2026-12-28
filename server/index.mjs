@@ -915,6 +915,9 @@ export function createApp({ pool, vapid, githubFetch, illustrationFetch, mailer,
       };
       if (!card.title) return res.status(400).json({ error: "Нужен заголовок карточки" });
       const variant = Math.min(50, Math.max(0, Math.round(Number(body.variant) || 0)));
+      const excludeUrls = Array.isArray(body.excludeUrls)
+        ? body.excludeUrls.filter((value) => typeof value === "string").slice(0, 200)
+        : [];
       const mode = body.mode === "generate" ? "generate" : body.mode === "auto" ? "auto" : "pick";
       const image = await findIllustration(card, {
         fetchImpl: illustrationFetch,
@@ -924,6 +927,7 @@ export function createApp({ pool, vapid, githubFetch, illustrationFetch, mailer,
         variant,
         skipStock: mode === "generate",
         skipGeneration: mode === "pick",
+        excludeUrls,
       });
       if (!image) {
         return res.status(404).json({

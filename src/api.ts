@@ -196,6 +196,7 @@ export const api = {
     legend?: string;
     variant?: number;
     mode?: "auto" | "pick" | "generate";
+    excludeUrls?: string[];
   }) =>
     apiRequest<{ image: CardImage }>("/api/admin/illustration", {
       method: "POST",

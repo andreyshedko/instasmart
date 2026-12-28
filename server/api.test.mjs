@@ -924,14 +924,20 @@ test("подбор иллюстрации: открытый источник, з
   const first = await api("/api/admin/illustration", {
     method: "POST",
     token: adminToken,
-    body: { title: "Сколько стоит кружка, которая уже ваша?", category: "Практические знания", variant: 0, mode: "pick" },
+    body: { title: "Сколько стоит кружка, которая уже ваша?", category: "Практические знания", mode: "pick" },
   });
+  assert.match(first.data.image.url, /mug-1\.jpg/);
   const second = await api("/api/admin/illustration", {
     method: "POST",
     token: adminToken,
-    body: { title: "Сколько стоит кружка, которая уже ваша?", category: "Практические знания", variant: 1, mode: "pick" },
+    body: {
+      title: "Сколько стоит кружка, которая уже ваша?",
+      category: "Практические знания",
+      mode: "pick",
+      excludeUrls: ["https://images.example.org/mug-1.jpg"],
+    },
   });
-  assert.match(first.data.image.url, /mug-1\.jpg/);
+  assert.equal(second.status, 200);
   assert.match(second.data.image.url, /mug-2\.jpg/);
 
   illustrationMode = "flowers";

@@ -356,6 +356,7 @@ export default function AdminApp() {
   const [busyIllustration, setBusyIllustration] = useState(false);
   const [busyGenerate, setBusyGenerate] = useState(false);
   const [illustrationAttempt, setIllustrationAttempt] = useState(0);
+  const [seenIllustrations, setSeenIllustrations] = useState<string[]>([]);
   const [reelBusy, setReelBusy] = useState<string | null>(null);
   const [reelProgress, setReelProgress] = useState({ elapsed: 0, total: 0 });
   const [reelPreview, setReelPreview] = useState<{
@@ -484,12 +485,14 @@ export default function AdminApp() {
 
   useEffect(() => {
     setIllustrationAttempt(0);
+    setSeenIllustrations([]);
   }, [cardForm?.id]);
 
   async function resolveIllustration(
     form: CardForm,
     variant = 0,
     mode: "pick" | "generate" = "pick",
+    excludeUrls: string[] = [],
   ): Promise<CardImage> {
     if (serverEnabled()) {
       try {
@@ -501,6 +504,7 @@ export default function AdminApp() {
           legend: form.legend,
           variant,
           mode,
+          excludeUrls,
         });
         return result.image;
       } catch (error) {
@@ -550,7 +554,14 @@ export default function AdminApp() {
     try {
       const variant = illustrationAttempt;
       setIllustrationAttempt(variant + 1);
-      const image = await resolveIllustration(cardForm, variant);
+      const excludeUrls = [
+        ...seenIllustrations,
+        ...(cardForm.imageUrl ? [cardForm.imageUrl] : []),
+      ];
+      const image = await resolveIllustration(cardForm, variant, "pick", excludeUrls);
+      setSeenIllustrations((items) =>
+        items.includes(image.url) ? items : [...items, image.url],
+      );
       applyImageToForm(image);
     } catch (error) {
       setCardError(
