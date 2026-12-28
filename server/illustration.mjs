@@ -27,6 +27,16 @@ const titleRules = [
   [/новолун/i, "new moon"],
   [/лун[аеуы].*солнц|солнц.*лун[аеуы]/i, "solar eclipse"],
   [/кружк|чашк|бокал/i, "mug cup"],
+  [/сыр/i, "cheese"],
+  [/пицц/i, "pizza"],
+  [/хлеб|булк|батон/i, "bread"],
+  [/торт|пирог|печен|десерт|конфет|шоколад/i, "cake dessert"],
+  [/суп|ложк|вилк|тарелк|кастрюл|сковород/i, "soup spoon kitchen"],
+  [/кухн|блюд|рецепт|ужин|обед|завтрак|еда|продукт/i, "food kitchen"],
+  [/рождеств|сочельник/i, "christmas"],
+  [/ёлк|елк|снег|зим/i, "winter snow"],
+  [/ярмарк/i, "christmas market"],
+  [/подар/i, "gift box"],
   [/кофе/i, "coffee cup"],
   [/монет/i, "coins"],
   [/осьминог/i, "octopus"],
@@ -126,8 +136,10 @@ function searchQueries(card) {
       if (queries.length >= 1) break;
     }
   }
-  const category = categoryQueries[String(card.category ?? "")];
-  if (category && !queries.includes(category)) queries.push(category);
+  if (!queries.length) {
+    const category = categoryQueries[String(card.category ?? "")];
+    if (category) queries.push(category);
+  }
   return queries.slice(0, 2);
 }
 

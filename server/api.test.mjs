@@ -863,7 +863,7 @@ test("подбор иллюстрации: открытый источник, з
   const stock = await api("/api/admin/illustration", {
     method: "POST",
     token: adminToken,
-    body: { title: "Небо", category: "Космос", color: "blue", mode: "pick" },
+    body: { title: "Космос", category: "Космос", color: "blue", mode: "pick" },
   });
   assert.equal(stock.status, 200);
   assert.equal(stock.data.image.kind, "stock");
@@ -875,7 +875,7 @@ test("подбор иллюстрации: открытый источник, з
   const none = await api("/api/admin/illustration", {
     method: "POST",
     token: adminToken,
-    body: { title: "Небо", category: "Космос", mode: "pick" },
+    body: { title: "Космос", category: "Космос", mode: "pick" },
   });
   assert.equal(none.status, 404);
   assert.match(none.data.error, /Сгенерировать/);
@@ -939,6 +939,22 @@ test("подбор иллюстрации: открытый источник, з
   });
   assert.equal(second.status, 200);
   assert.match(second.data.image.url, /mug-2\.jpg/);
+
+  illustrationMode = "none";
+  illustrationQueries.length = 0;
+  const cheese = await api("/api/admin/illustration", {
+    method: "POST",
+    token: adminToken,
+    body: {
+      title: "Чтобы ужин в сочельник стал проще и экономичнее, французы плавят головки швейцарского сыра",
+      content: "Французы плавят сыр раклет.",
+      category: "Деньги и экономика",
+      mode: "pick",
+    },
+  });
+  assert.equal(cheese.status, 404);
+  assert.ok(illustrationQueries.includes("cheese"));
+  assert.ok(!illustrationQueries.includes("coins money"));
 
   illustrationMode = "flowers";
   illustrationQueries.length = 0;
