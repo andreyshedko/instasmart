@@ -530,7 +530,24 @@ async function generateWithDeepSeek(card, options) {
     "Текст: " + String(card.content ?? "").slice(0, 600),
     "Легенда: " + (card.legend ?? ""),
     "Цветовая основа: " + (card.color ?? "peach"),
-    ...(options.variant ? ["Вариант композиции №" + (Number(options.variant) + 1) + ": предложи другой ракурс и другую композицию."] : []),
+    ...(options.variant
+      ? [
+          "Вариант композиции №" + (Number(options.variant) + 1) + ".",
+          "Стиль этого варианта: " +
+            [
+              "крупная центральная фигура",
+              "диагональная динамичная композиция",
+              "кольца и орбиты",
+              "минималистичные линии и много воздуха",
+              "контрастные геометрические пятна",
+              "плавные волны и глубокий градиент",
+              "асимметричная композиция с акцентом слева",
+              "слоистые полупрозрачные формы",
+            ][Number(options.variant) % 8] +
+            ".",
+          "Придумай оригинальную иллюстрацию, непохожую на предыдущие варианты.",
+        ]
+      : []),
   ].join("\n");
   const data = await fetchJson(
     options.fetchImpl,
@@ -631,19 +648,34 @@ export async function findIllustration(card, options = {}) {
   }
   if (options.skipGeneration) return null;
   // 2. Fallback: DeepSeek generates an original SVG if an API key is configured.
-  try {
-    const generated = await generateWithDeepSeek(card, {
-      fetchImpl,
-      deepseekKey: options.deepseekKey,
-      deepseekModel: options.deepseekModel,
-      deepseekUrl: options.deepseekUrl,
-      variant,
-    });
-    if (generated) return generated;
-  } catch {
-    /* fall through to built-in editorial illustration */
+  // При повторной генерации просим другой вариант и проверяем, что он не совпал
+  // с уже показанными в форме.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const generated = await generateWithDeepSeek(card, {
+        fetchImpl,
+        deepseekKey: options.deepseekKey,
+        deepseekModel: options.deepseekModel,
+        deepseekUrl: options.deepseekUrl,
+        variant: variant + attempt,
+      });
+      if (generated && !excluded.has(generated.url)) return generated;
+    } catch {
+      break;
+    }
   }
-  // 3. Local deterministic SVG so the card always has an illustration.
+  // 3. Local deterministic SVG: перебираем варианты, пока не получим новый.
+  for (let attempt = 0; attempt < 40; attempt++) {
+    const svg = generateLocalSvg(card, variant + attempt);
+    const candidate = {
+      url: dataUrl(svg),
+      alt: `Оригинальная иллюстрация к карточке «${card.title ?? ""}»`,
+      author: "Редакция «УмЛента»",
+      license: "Оригинальная визуальная композиция проекта",
+      kind: "original",
+    };
+    if (!excluded.has(candidate.url)) return candidate;
+  }
   const svg = generateLocalSvg(card, variant);
   return {
     url: dataUrl(svg),

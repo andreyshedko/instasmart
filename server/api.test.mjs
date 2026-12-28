@@ -901,6 +901,19 @@ test("подбор иллюстрации: открытый источник, з
   assert.equal(local.data.image.kind, "original");
   assert.equal(local.data.image.author, "Редакция «УмЛента»");
   assert.match(local.data.image.url, /^data:image\/svg\+xml/);
+  const nextLocal = await api("/api/admin/illustration", {
+    method: "POST",
+    token: adminToken,
+    body: {
+      title: "Небо",
+      category: "Космос",
+      mode: "generate",
+      excludeUrls: [local.data.image.url],
+    },
+  });
+  assert.equal(nextLocal.status, 200);
+  assert.equal(nextLocal.data.image.kind, "original");
+  assert.notEqual(nextLocal.data.image.url, local.data.image.url);
 
   illustrationMode = "flowers";
   const irrelevant = await api("/api/admin/illustration", {

@@ -567,7 +567,7 @@ export default function AdminApp() {
       ];
       const image = await resolveIllustration(cardForm, variant, "pick", excludeUrls);
       setSeenIllustrations((items) =>
-        items.includes(image.url) ? items : [...items, image.url],
+        [...items.filter((url) => url !== image.url), image.url].slice(-40),
       );
       applyImageToForm(image);
     } catch (error) {
@@ -587,7 +587,14 @@ export default function AdminApp() {
     try {
       const variant = illustrationAttempt;
       setIllustrationAttempt(variant + 1);
-      const image = await resolveIllustration(cardForm, variant, "generate");
+      const excludeUrls = [
+        ...seenIllustrations,
+        ...(cardForm.imageUrl ? [cardForm.imageUrl] : []),
+      ];
+      const image = await resolveIllustration(cardForm, variant, "generate", excludeUrls);
+      setSeenIllustrations((items) =>
+        [...items.filter((url) => url !== image.url), image.url].slice(-40),
+      );
       applyImageToForm(image);
     } catch (error) {
       const text =
