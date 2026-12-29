@@ -192,7 +192,7 @@ function Publication({
       onTouchEnd={doubleTap}
     >
       {burst && <Heart className="heart-burst" aria-hidden="true" fill="currentColor" />}
-      <div className="publication-cover">
+      <div className={"publication-cover" + (card.image?.url ? " has-image" : "")}>
       <div className="card-meta">
         <span>
           <CategoryMark category={card.category} />
