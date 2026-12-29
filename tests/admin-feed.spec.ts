@@ -239,3 +239,19 @@ test("при исчерпании ленты карточка автоматич
     "Автоматически подгруженная карточка",
   );
 });
+
+test("админка: список карточек разбит на страницы", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(root + "/admin");
+  await expect(page.locator(".admin-row")).toHaveCount(20);
+  await expect(page.locator(".admin-pagination")).toContainText(/Показано 1–20 из/);
+  const firstTitle = await page.locator(".admin-row h3").first().textContent();
+  await page.locator(".admin-pages").getByRole("button", { name: "Вперёд" }).click();
+  await expect(page.locator('.admin-pages button[aria-current="page"]')).toHaveText("2");
+  await expect(page.locator(".admin-row h3").first()).not.toHaveText(firstTitle || "");
+  await page.getByLabel("Карточек на странице").selectOption("50");
+  await expect(page.locator(".admin-row")).toHaveCount(50);
+  await expect(page.locator('.admin-pages button[aria-current="page"]')).toHaveText("1");
+  await page.getByLabel("Поиск по карточкам").fill("венер");
+  await expect(page.locator(".admin-row")).toHaveCount(1);
+});

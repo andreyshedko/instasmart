@@ -341,6 +341,22 @@ function AdminAnalyticsExport() {
   );
 }
 
+function paginationItems(current: number, total: number): Array<number | "ellipsis"> {
+  if (total <= 7) return Array.from({ length: total }, (_, index) => index + 1);
+  const pages = new Set<number>([1, total, current - 1, current, current + 1]);
+  if (current <= 3) [2, 3, 4].forEach((page) => pages.add(page));
+  if (current >= total - 2) [total - 3, total - 2, total - 1].forEach((page) => pages.add(page));
+  const sorted = [...pages].filter((page) => page >= 1 && page <= total).sort((a, b) => a - b);
+  const result: Array<number | "ellipsis"> = [];
+  let previous = 0;
+  for (const page of sorted) {
+    if (page - previous > 1) result.push("ellipsis");
+    result.push(page);
+    previous = page;
+  }
+  return result;
+}
+
 export default function AdminApp() {
   const [serverMode] = useState(serverEnabled);
   const [adminUser, setAdminUser] = useState<ApiUser | null>(null);
@@ -355,6 +371,8 @@ export default function AdminApp() {
   const [categoryFilter, setCategoryFilter] = useState("");
   const [cardSort, setCardSort] = useState<"new" | "old" | "default">("new");
   const [showDeleted, setShowDeleted] = useState(false);
+  const [cardPage, setCardPage] = useState(1);
+  const [cardPageSize, setCardPageSize] = useState(20);
   const [cardForm, setCardForm] = useState<CardForm | null>(null);
   const [cardError, setCardError] = useState("");
   const [busyIllustration, setBusyIllustration] = useState(false);
@@ -483,11 +501,27 @@ export default function AdminApp() {
       const diff = rowAddedTime(b) - rowAddedTime(a);
       return cardSort === "new" ? diff : -diff;
     });
+  const totalPages = Math.max(1, Math.ceil(filteredRows.length / cardPageSize));
+  const safePage = Math.min(cardPage, totalPages);
+  const pageStart = (safePage - 1) * cardPageSize;
+  const pagedRows = filteredRows.slice(pageStart, pageStart + cardPageSize);
   const publishedCount = cards.length;
   const draftCount = rows.filter((row) => row.published === false).length;
   const enabledSources = sources.filter((source) => source.enabled).length;
   const sourceCategories = new Set(sources.map((source) => source.category)).size;
 
+  useEffect(() => {
+    setCardPage(1);
+  }, [query, categoryFilter, cardSort, showDeleted, cardPageSize]);
+  useEffect(() => {
+    if (cardPage > totalPages) setCardPage(totalPages);
+  }, [cardPage, totalPages]);
+  function goToPage(next: number) {
+    setCardPage(Math.min(totalPages, Math.max(1, next)));
+    requestAnimationFrame(() =>
+      document.querySelector(".admin-list")?.scrollIntoView({ behavior: "smooth", block: "start" }),
+    );
+  }
   useEffect(() => {
     setIllustrationAttempt(0);
     setSeenIllustrations([]);
@@ -634,6 +668,7 @@ export default function AdminApp() {
       upsertAdminCard(clean);
       setCardForm(null);
       setCardError("");
+      setCardPage(1);
       refresh();
       notify("Карточка сохранена");
     } catch (error) {
@@ -1303,7 +1338,7 @@ export default function AdminApp() {
           )}
 
           <div className="admin-list">
-            {filteredRows.map((row) => (
+            {pagedRows.map((row) => (
               <article className={"admin-row" + (row.deleted ? " is-hidden" : "")} key={row.origin + ":" + row.raw.id}>
                 <div className="admin-row-main">
                   <div className="admin-badges">
@@ -1439,6 +1474,65 @@ export default function AdminApp() {
             ))}
             {!filteredRows.length && <p className="admin-muted">Ничего не найдено.</p>}
           </div>
+          {filteredRows.length > 0 && (
+            <nav className="admin-pagination" aria-label="Страницы списка карточек">
+              <span className="admin-muted">
+                Показано {pageStart + 1}–{Math.min(pageStart + cardPageSize, filteredRows.length)} из {filteredRows.length}
+              </span>
+              <div className="admin-pagination-controls">
+                <label className="admin-muted admin-page-size">
+                  На странице
+                  <select
+                    aria-label="Карточек на странице"
+                    value={cardPageSize}
+                    onChange={(event) => setCardPageSize(Number(event.target.value))}
+                  >
+                    <option value={10}>10</option>
+                    <option value={20}>20</option>
+                    <option value={50}>50</option>
+                    <option value={100}>100</option>
+                  </select>
+                </label>
+                {totalPages > 1 && (
+                  <div className="admin-pages">
+                    <button
+                      type="button"
+                      className="admin-ghost"
+                      disabled={safePage <= 1}
+                      onClick={() => goToPage(safePage - 1)}
+                    >
+                      Назад
+                    </button>
+                    {paginationItems(safePage, totalPages).map((item, index) =>
+                      item === "ellipsis" ? (
+                        <span className="admin-pages-ellipsis" key={"ellipsis-" + index} aria-hidden="true">
+                          …
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          key={item}
+                          className={"admin-ghost" + (item === safePage ? " active" : "")}
+                          aria-current={item === safePage ? "page" : undefined}
+                          onClick={() => goToPage(item)}
+                        >
+                          {item}
+                        </button>
+                      ),
+                    )}
+                    <button
+                      type="button"
+                      className="admin-ghost"
+                      disabled={safePage >= totalPages}
+                      onClick={() => goToPage(safePage + 1)}
+                    >
+                      Вперёд
+                    </button>
+                  </div>
+                )}
+              </div>
+            </nav>
+          )}
         </section>
       )}
 
