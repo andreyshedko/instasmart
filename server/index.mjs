@@ -1069,6 +1069,7 @@ export function createApp({ pool, vapid, githubFetch, socialFetch, illustrationF
       const card = {
         title: String(body.title ?? "").trim().slice(0, 300),
         content: String(body.content ?? "").trim().slice(0, 2000),
+        detail: String(body.detail ?? "").trim().slice(0, 2000),
         category: String(body.category ?? "").trim().slice(0, 100),
         color: String(body.color ?? "").trim().slice(0, 30),
         legend: String(body.legend ?? "").trim().slice(0, 200),

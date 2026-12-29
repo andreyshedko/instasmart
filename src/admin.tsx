@@ -506,6 +506,7 @@ export default function AdminApp() {
           title: form.title,
           category: form.category,
           content: form.content,
+          detail: form.detail,
           color: form.color,
           legend: form.legend,
           variant,
@@ -1156,8 +1157,32 @@ export default function AdminApp() {
                   >
                     {busyGenerate ? "Генерируем…" : "Сгенерировать"}
                   </button>
+                  {cardForm.imageUrl && (
+                    <button
+                      type="button"
+                      className="admin-ghost"
+                      disabled={busyIllustration || busyGenerate}
+                      onClick={() =>
+                        setCardForm((form) =>
+                          form
+                            ? {
+                                ...form,
+                                imageUrl: "",
+                                imageAlt: "",
+                                imageAuthor: "",
+                                imageLicense: "",
+                                imageSourceUrl: "",
+                                imageKind: "stock",
+                              }
+                            : form,
+                        )
+                      }
+                    >
+                      Убрать иллюстрацию
+                    </button>
+                  )}
                   <span className="admin-muted">
-                    Подобрать — только фото из Openverse / Викисклада (CC0 / Public Domain / CC BY), без генерации. Сгенерировать — DeepSeek SVG (при ключе) или новая оригинальная SVG.
+                    Подобрать — только цветные фото из Openverse / Викисклада (CC0 / Public Domain / CC BY), без генерации и без гравюр/рисунков. Сгенерировать — DeepSeek SVG (при ключе) или новая оригинальная SVG.
                   </span>
                 </div>
                 {illustrationError && (

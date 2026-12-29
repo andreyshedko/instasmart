@@ -206,7 +206,14 @@ function Publication({
       <div className={"cover-art" + (card.image?.url ? " has-image" : "")}>
         {card.image?.url ? (
           <img
-            className="card-image"
+            className={
+              "card-image" +
+              (card.image.kind === "original" ||
+              card.image.kind === "ai" ||
+              /^data:image\/(svg\+xml|png|webp)|\\.(svg|png|webp)(?:[?#]|$)/i.test(card.image.url)
+                ? " contain"
+                : "")
+            }
             src={card.image.url}
             alt={card.image.alt}
             loading="lazy"

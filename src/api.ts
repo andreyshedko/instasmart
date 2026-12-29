@@ -214,6 +214,7 @@ export const api = {
     title: string;
     category: string;
     content?: string;
+    detail?: string;
     color?: string;
     legend?: string;
     variant?: number;

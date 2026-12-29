@@ -91,7 +91,11 @@ export async function readImageFile(file: File): Promise<string> {
     element.onerror = () => reject(Error("Не удалось открыть изображение"));
     element.src = source;
   });
-  for (const max of [1200, 900, 640]) {
+  // PNG/WebP могут быть с прозрачным фоном: не превращаем их в JPEG,
+  // иначе прозрачность становится чёрной/белой и картинка не ложится
+  // на градиентный фон карточки.
+  const keepsAlpha = /^image\/(png|webp|gif|avif)$/i.test(file.type);
+  for (const max of [1200, 900, 640, 480, 360]) {
     const scale = Math.min(1, max / Math.max(image.width, image.height));
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(image.width * scale));
@@ -99,6 +103,17 @@ export async function readImageFile(file: File): Promise<string> {
     const context = canvas.getContext("2d");
     if (!context) throw Error("Canvas недоступен");
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    if (keepsAlpha) {
+      // WebP с альфа-каналом компактнее PNG; если браузер его не умеет,
+      // canvas вернёт PNG — он тоже поддерживает прозрачность.
+      for (const quality of [0.9, 0.8, 0.7, 0.55]) {
+        const result = canvas.toDataURL("image/webp", quality);
+        if (result.startsWith("data:image/webp") && result.length <= 280_000) return result;
+      }
+      const png = canvas.toDataURL("image/png");
+      if (png.length <= 280_000) return png;
+      continue;
+    }
     for (const quality of [0.82, 0.68, 0.55]) {
       const result = canvas.toDataURL("image/jpeg", quality);
       if (result.length <= 280_000) return result;

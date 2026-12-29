@@ -25,7 +25,7 @@ const categoryQueries = {
 const titleRules = [
   [/затмен/i, "solar eclipse"],
   [/новолун/i, "new moon"],
-  [/лун[аеуы].*солнц|солнц.*лун[аеуы]/i, "solar eclipse"],
+  [/лун[аеуы][^.!?]{0,60}солнц|солнц[^.!?]{0,60}лун[аеуы]/i, "solar eclipse"],
   [/кружк|чашк|бокал/i, "mug cup"],
   [/сыр/i, "cheese"],
   [/пицц/i, "pizza"],
@@ -49,7 +49,8 @@ const titleRules = [
   [/ракет/i, "rocket"],
   [/спутник/i, "satellite"],
   [/компас/i, "compass map"],
-  [/корабл|парус/i, "sailing ship"],
+  [/орбит|вращ|оборот вокруг|собственн[а-я]* ос/i, "moon orbit planet"],
+  [/корабл|парус/i, "wooden sailing ship sea"],
   [/книг|роман|рукопис|библиотек|фолиант/i, "old books"],
   [/картин|живопис|художник/i, "painting art"],
   [/скульптур/i, "sculpture"],
@@ -120,27 +121,59 @@ const visualTags = {
   луна: "moon",
   чтение: "reading book",
   картина: "painting art",
+  орбиты: "moon orbit planet",
+  движение: "planet orbit",
+  время: "clock",
+  измерения: "ruler measure",
+  жидкость: "water drop",
 };
 
+// Абстрактные/переносные понятия не должны перебивать конкретный предмет
+// карточки (например, «три сердца» у осьминога — это всё-таки осьминог).
+const genericQueries = new Set([
+  "heart",
+  "eye",
+  "shadow",
+  "light beam",
+  "sound wave",
+  "steam clouds",
+  "color palette",
+  "clock",
+  "moon orbit planet",
+  "planet orbit",
+  "space nebula",
+]);
+
 function searchQueries(card) {
-  const text = `${card.title ?? ""} ${card.content ?? ""}`;
-  const queries = [];
-  for (const [pattern, query] of titleRules) {
-    if (pattern.test(text) && !queries.includes(query)) queries.push(query);
-    if (queries.length >= 2) break;
-  }
-  if (!queries.length) {
-    for (const tag of card.tags ?? []) {
-      const query = visualTags[String(tag).toLowerCase()];
-      if (query && !queries.includes(query)) queries.push(query);
-      if (queries.length >= 1) break;
+  const candidates = new Map();
+  const add = (query, score) => {
+    if (!query) return;
+    const current = candidates.get(query) ?? -Infinity;
+    if (score > current) candidates.set(query, score);
+  };
+  const scan = (text, sourceWeight) => {
+    const value = String(text ?? "");
+    if (!value.trim()) return;
+    for (const [pattern, query] of titleRules) {
+      if (!pattern.test(value)) continue;
+      add(query, sourceWeight + (genericQueries.has(query) ? 0 : 4));
     }
+  };
+  // Заголовок важнее подробного объяснения, а случайные предметы из примера
+  // в основном тексте («поставьте на стол чашку...») — в последнюю очередь.
+  scan(card.title, 5);
+  scan(card.detail, 3);
+  scan(card.content, 2);
+  for (const tag of card.tags ?? []) {
+    const query = visualTags[String(tag).toLowerCase()];
+    if (query) add(query, 1);
   }
-  if (!queries.length) {
-    const category = categoryQueries[String(card.category ?? "")];
-    if (category) queries.push(category);
-  }
-  return queries.slice(0, 2);
+  const category = categoryQueries[String(card.category ?? "")];
+  if (category) add(category, 0);
+  return [...candidates.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 2)
+    .map(([query]) => query);
 }
 
 function normalize(value) {
@@ -287,12 +320,58 @@ function escapeRegex(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+// Графика, гравюры, картины и чёрно-белые рисунки выглядят чужеродно на
+// цветной обложке карточки — для «Подобрать иллюстрацию» берём только фото.
+const artworkPattern =
+  /\b(engraving|etching|lithograph|woodcut|woodcutting|painting|paintings|watercolor|watercolour|drawing|drawings|sketch|sketches|illustration|illustrations|clipart|clip art|vector|cartoon|comic|poster|logo|coat of arms|stamp|manuscript|diagram|map|maps|chart|black and white|black-and-white|monochrome|b&w|greyscale|grayscale|line art|lineart|ink drawing|pd-art|prints?|postcards?)\b/i;
+
+function looksLikeArtwork(...parts) {
+  return artworkPattern.test(normalize(parts.filter(Boolean).join(" ")));
+}
+
+function commonsPhotoFromInfo(info, pageTitle, categories, excluded) {
+  if (!info) return null;
+  if (!/^image\/(jpeg|png|webp)$/.test(String(info.mime ?? ""))) return null;
+  const url = info.thumburl || info.url;
+  if (typeof url !== "string" || !url.startsWith("https://")) return null;
+  if (excluded.has(url)) return null;
+  const em = info.extmetadata ?? {};
+  const title = stripHtml(em.ObjectName?.value || pageTitle || "");
+  const description = stripHtml(em.ImageDescription?.value || "");
+  const author = stripHtml(em.Artist?.value || em.Credit?.value || "Wikimedia Commons").slice(0, 160);
+  if (looksLikeArtwork(title, description, categories, author)) return null;
+  const license = stripHtml(em.LicenseShortName?.value || em.UsageTerms?.value || "");
+  const licenseCode = String(em.License?.value ?? "");
+  const isFree = /cc0|public domain|pd|cc[- ]by/i.test(license || licenseCode);
+  const isRestricted = /\b(nc|nd|gfdl)\b|noncommercial|no derivative/i.test(
+    `${license} ${licenseCode} ${stripHtml(em.UsageTerms?.value ?? "")}`,
+  );
+  if (!isFree || isRestricted) return null;
+  const isPublicDomain = /public domain|\bpd\b|pd-|cc-pd/i.test(
+    `${license} ${licenseCode}`,
+  );
+  const dateText = stripHtml(em.DateTimeOriginal?.value || "");
+  const oldYear = /\b(18\d{2}|19[0-2]\d)\b/.exec(`${title} ${description} ${dateText}`);
+  if (isPublicDomain && oldYear) return null;
+  return {
+    url,
+    alt: title.slice(0, 200) || cleanSummaryTitle(pageTitle || "Иллюстрация").slice(0, 200),
+    author,
+    license: license || "CC BY",
+    sourceUrl:
+      "https://commons.wikimedia.org/wiki/File:" +
+      encodeURIComponent(String(pageTitle.replace(/^File:/, "")).replaceAll(" ", "_")),
+    kind: "stock",
+  };
+}
+
 async function commonsPhotoFromFile(fileTitle, pageTitle, fetchImpl, excluded) {
   const params = new URLSearchParams({
     action: "query",
     format: "json",
     titles: fileTitle.startsWith("File:") ? fileTitle : "File:" + fileTitle,
-    prop: "imageinfo",
+    prop: "imageinfo|categories",
+    cllimit: "50",
     iiprop: "url|extmetadata|mime",
     iiurlwidth: "1400",
   });
@@ -303,31 +382,10 @@ async function commonsPhotoFromFile(fileTitle, pageTitle, fetchImpl, excluded) {
       { headers: { Accept: "application/json", "User-Agent": "UmLentaBot/1.0 (https://umlenta.app)" } },
       7000,
     );
-    const info = Object.values(data?.query?.pages ?? {})?.[0]?.imageinfo?.[0];
-    if (!info) return null;
-    if (!/^image\/(jpeg|png|webp)$/.test(String(info.mime ?? ""))) return null;
-    const url = info.thumburl || info.url;
-    if (typeof url !== "string" || !url.startsWith("https://")) return null;
-    if (excluded.has(url)) return null;
-    const em = info.extmetadata ?? {};
-    const license = stripHtml(em.LicenseShortName?.value || em.UsageTerms?.value || "");
-    const licenseCode = String(em.License?.value ?? "");
-    const isFree = /cc0|public domain|pd|cc[- ]by/i.test(license || licenseCode);
-    const isRestricted = /\b(nc|nd|gfdl)\b|noncommercial|no derivative/i.test(
-      `${license} ${licenseCode} ${stripHtml(em.UsageTerms?.value ?? "")}`,
-    );
-    if (!isFree || isRestricted) return null;
-    const author = stripHtml(em.Artist?.value || em.Credit?.value || "Wikimedia Commons").slice(0, 160);
-    return {
-      url,
-      alt: stripHtml(pageTitle || fileTitle).slice(0, 200),
-      author,
-      license: license || "CC BY",
-      sourceUrl:
-        "https://commons.wikimedia.org/wiki/File:" +
-        encodeURIComponent(String(fileTitle.replace(/^File:/, "")).replaceAll(" ", "_")),
-      kind: "stock",
-    };
+    const page = Object.values(data?.query?.pages ?? {})?.[0];
+    const info = page?.imageinfo?.[0];
+    const categories = (page?.categories ?? []).map((item) => item?.title ?? "").join(" ");
+    return commonsPhotoFromInfo(info, pageTitle || fileTitle, categories, excluded);
   } catch {
     return null;
   }
@@ -432,7 +490,8 @@ async function searchWikipediaPhotos(query, fetchImpl, variant = 0, excluded = n
         action: "query",
         format: "json",
         titles: fileTitle,
-        prop: "imageinfo",
+        prop: "imageinfo|categories",
+        cllimit: "50",
         iiprop: "url|extmetadata|mime",
         iiurlwidth: "1400",
       });
@@ -443,31 +502,18 @@ async function searchWikipediaPhotos(query, fetchImpl, variant = 0, excluded = n
           { headers: { Accept: "application/json", "User-Agent": "UmLentaBot/1.0 (https://umlenta.app)" } },
           3500,
         );
-        const info = Object.values(data?.query?.pages ?? {})?.[0]?.imageinfo?.[0];
-        if (!info) continue;
-        if (!/^image\/(jpeg|png|webp)$/.test(String(info.mime ?? ""))) continue;
-        const url = info.thumburl || info.url;
-        if (typeof url !== "string" || !url.startsWith("https://")) continue;
-        if (excluded.has(url)) continue;
-        const em = info.extmetadata ?? {};
-        const license = stripHtml(em.LicenseShortName?.value || em.UsageTerms?.value || "");
-        const licenseCode = String(em.License?.value ?? "");
-        const isFree = /cc0|public domain|pd|cc[- ]by/i.test(license || licenseCode);
-        const isRestricted = /\b(nc|nd|gfdl)\b|noncommercial|no derivative/i.test(
-          `${license} ${licenseCode} ${stripHtml(em.UsageTerms?.value ?? "")}`,
+        const commonsPage = Object.values(data?.query?.pages ?? {})?.[0];
+        const info = commonsPage?.imageinfo?.[0];
+        const categories = (commonsPage?.categories ?? [])
+          .map((item) => item?.title ?? "")
+          .join(" ");
+        const photo = commonsPhotoFromInfo(
+          info,
+          page.pageimage || page.title || fileTitle,
+          categories,
+          excluded,
         );
-        if (!isFree || isRestricted) continue;
-        const author = stripHtml(em.Artist?.value || em.Credit?.value || "Wikimedia Commons").slice(0, 160);
-        return {
-          url,
-          alt: stripHtml(page.title || page.pageimage).slice(0, 200),
-          author,
-          license: license || "CC BY",
-          sourceUrl:
-            "https://commons.wikimedia.org/wiki/File:" +
-            encodeURIComponent(String(page.pageimage).replaceAll(" ", "_")),
-          kind: "stock",
-        };
+        if (photo) return photo;
       } catch {
         /* try next page */
       }
@@ -498,6 +544,20 @@ async function searchOpenverse(query, licenses, fetchImpl, page = 1) {
     if ((item.width ?? 0) > 0 && item.width < 600) continue;
     if ((item.height ?? 0) > 0 && item.height < 300) continue;
     if (!resultMatchesQuery(item, query)) continue;
+    const tagsText = Array.isArray(item.tags)
+      ? item.tags
+          .map((tag) => (typeof tag === "string" ? tag : tag?.name ?? ""))
+          .join(" ")
+      : "";
+    if (
+      looksLikeArtwork(
+        item.title,
+        item.description,
+        tagsText,
+        item.creator,
+      )
+    )
+      continue;
     const licenseLabel =
       item.license === "cc0"
         ? "CC0"
